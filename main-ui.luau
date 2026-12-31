@@ -192,8 +192,8 @@ function Starlight:CreateWindow(cfg)
     Starlight.Minimized = false
     Starlight.Maximized = false
 
-    local baseW = 760
-    local baseH = 470
+    local baseW = 390
+    local baseH = 600
     if typeof(cfg.DefaultSize) == "UDim2" and cfg.DefaultSize.X.Offset > 0 then
         baseW = cfg.DefaultSize.X.Offset
         baseH = cfg.DefaultSize.Y.Offset
@@ -205,7 +205,7 @@ function Starlight:CreateWindow(cfg)
         BackgroundTransparency = 1,
         Size = UDim2.fromOffset(baseW, baseH),
     }, gui)
-    local mainShadow = addShadow(mainWrap, 1, 0.18)
+    local mainShadow = addShadow(mainWrap, 1, 0.68)
     local mainScale = new("UIScale", { Scale = 0.94 }, mainWrap)
 
     local main = new("Frame", {
@@ -248,98 +248,14 @@ function Starlight:CreateWindow(cfg)
         ZIndex = 100,
     }, gui)
 
-    -- Responsive Sidebar width (narrower on mobile screens)
+    -- Portrait Layout: Topbar -> Horizontal Tab Bar -> 1-Column Content -> Compact Footer
     local isTouch = UserInputService.TouchEnabled
-    local sideW = (getViewport().X < 680) and 138 or 172
 
-    local sidebar = new("Frame", {
-        Name = "Sidebar",
-        Size = UDim2.new(0, sideW, 1, 0),
-        BackgroundColor3 = THEME.Sidebar,
-        BorderSizePixel = 0,
-    }, main)
-    new("Frame", {
-        BackgroundColor3 = THEME.Stroke,
-        BorderSizePixel = 0,
-        Position = UDim2.new(1, -1, 0, 0),
-        Size = UDim2.new(0, 1, 1, 0),
-    }, sidebar)
-
-    -- Brand header
-    local brand = new("Frame", {
-        BackgroundTransparency = 1,
-        Size = UDim2.new(1, 0, 0, 44),
-    }, sidebar)
-    local brandIcon = new("TextLabel", {
-        BackgroundTransparency = 1,
-        Text = "✦",
-        Font = FONT_BOLD,
-        TextSize = 20,
-        TextColor3 = Color3.new(1, 1, 1),
-        Position = UDim2.fromOffset(12, 0),
-        Size = UDim2.fromOffset(24, 44),
-    }, brand)
-    accentGrad(brandIcon, 45)
-    local brandTitle = lbl(brand, cfg.Name or "KeittyHub", 15, THEME.Text, FONT_BOLD)
-    brandTitle.Position = UDim2.fromOffset(38, 0)
-    brandTitle.Size = UDim2.new(1, -44, 1, 0)
-
-    local navScroll = new("ScrollingFrame", {
-        Name = "Navigation",
-        BackgroundTransparency = 1,
-        BorderSizePixel = 0,
-        Position = UDim2.fromOffset(0, 46),
-        Size = UDim2.new(1, 0, 1, -102),
-        ScrollBarThickness = 2,
-        ScrollBarImageColor3 = THEME.Stroke,
-        CanvasSize = UDim2.new(),
-    }, sidebar)
-    local navLay = new("UIListLayout", {
-        Padding = UDim.new(0, 3),
-        SortOrder = Enum.SortOrder.LayoutOrder,
-    }, navScroll)
-    new("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }, navScroll)
-    navLay:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-        navScroll.CanvasSize = UDim2.fromOffset(0, navLay.AbsoluteContentSize.Y + 8)
-    end)
-
-    -- Player footer
-    local plrFrame = new("Frame", {
-        Name = "Player",
-        BackgroundTransparency = 1,
-        Position = UDim2.new(0, 0, 1, -54),
-        Size = UDim2.new(1, 0, 0, 54),
-    }, sidebar)
-    local plrAvatar = new("ImageLabel", {
-        BackgroundColor3 = THEME.Elem,
-        BorderSizePixel = 0,
-        Position = UDim2.fromOffset(10, 10),
-        Size = UDim2.fromOffset(32, 32),
-        Image = "",
-    }, plrFrame)
-    corner(plrAvatar, 16)
-    stroke(plrAvatar, THEME.Stroke, 1)
-    local plrDisp = lbl(plrFrame, LP.DisplayName, 12, THEME.Text, FONT_BOLD)
-    plrDisp.Position = UDim2.fromOffset(48, 10)
-    plrDisp.Size = UDim2.new(1, -54, 0, 16)
-    local plrUser = lbl(plrFrame, LP.Name, 11, THEME.SubText, FONT_REG)
-    plrUser.Position = UDim2.fromOffset(48, 26)
-    plrUser.Size = UDim2.new(1, -54, 0, 14)
-
-    task.spawn(function()
-        local ok, url = pcall(function()
-            return Players:GetUserThumbnailAsync(LP.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size48x48)
-        end)
-        if ok and url and plrAvatar.Parent then
-            plrAvatar.Image = url
-        end
-    end)
-
-    -- Topbar
+    -- Topbar (full width, height 44)
     local topbar = new("Frame", {
         Name = "Topbar",
-        Position = UDim2.fromOffset(sideW, 0),
-        Size = UDim2.new(1, -sideW, 0, 40),
+        Position = UDim2.fromOffset(0, 0),
+        Size = UDim2.new(1, 0, 0, 44),
         BackgroundColor3 = THEME.Topbar,
         BorderSizePixel = 0,
     }, main)
@@ -350,9 +266,99 @@ function Starlight:CreateWindow(cfg)
         Size = UDim2.new(1, 0, 0, 1),
     }, topbar)
 
-    local subLbl = lbl(topbar, cfg.Subtitle or "Prerelease", 12, THEME.SubText, FONT_MED)
-    subLbl.Position = UDim2.fromOffset(14, 0)
-    subLbl.Size = UDim2.new(1, -110, 1, 0)
+    local brandIcon = new("TextLabel", {
+        BackgroundTransparency = 1,
+        Text = "✦",
+        Font = FONT_BOLD,
+        TextSize = 18,
+        TextColor3 = Color3.new(1, 1, 1),
+        Position = UDim2.fromOffset(10, 0),
+        Size = UDim2.fromOffset(22, 44),
+    }, topbar)
+    accentGrad(brandIcon, 45)
+    local brandTitle = lbl(topbar, cfg.Name or "KeittyHub", 14, THEME.Text, FONT_BOLD)
+    brandTitle.Position = UDim2.fromOffset(34, 5)
+    brandTitle.Size = UDim2.new(1, -176, 0, 18)
+    local subLbl = lbl(topbar, cfg.Subtitle or "Prerelease", 10, THEME.SubText, FONT_MED)
+    subLbl.Position = UDim2.fromOffset(34, 23)
+    subLbl.Size = UDim2.new(1, -176, 0, 14)
+
+    -- Horizontal Scrollable Tab Bar (under Topbar, height 38)
+    local sidebar = new("Frame", {
+        Name = "TabBar",
+        Position = UDim2.fromOffset(0, 44),
+        Size = UDim2.new(1, 0, 0, 38),
+        BackgroundColor3 = THEME.Sidebar,
+        BorderSizePixel = 0,
+    }, main)
+    new("Frame", {
+        BackgroundColor3 = THEME.Stroke,
+        BorderSizePixel = 0,
+        Position = UDim2.new(0, 0, 1, -1),
+        Size = UDim2.new(1, 0, 0, 1),
+    }, sidebar)
+
+    local navScroll = new("ScrollingFrame", {
+        Name = "Navigation",
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        Position = UDim2.fromOffset(0, 0),
+        Size = UDim2.new(1, 0, 1, -1),
+        ScrollingDirection = Enum.ScrollingDirection.X,
+        ScrollBarThickness = 2,
+        ScrollBarImageColor3 = THEME.StrokeHover,
+        CanvasSize = UDim2.new(),
+    }, sidebar)
+    local navLay = new("UIListLayout", {
+        FillDirection = Enum.FillDirection.Horizontal,
+        VerticalAlignment = Enum.VerticalAlignment.Center,
+        Padding = UDim.new(0, 5),
+        SortOrder = Enum.SortOrder.LayoutOrder,
+    }, navScroll)
+    new("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }, navScroll)
+    navLay:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+        navScroll.CanvasSize = UDim2.fromOffset(navLay.AbsoluteContentSize.X + 16, 0)
+    end)
+
+    -- Compact Player Footer (bottom bar, height 40)
+    local plrFrame = new("Frame", {
+        Name = "Player",
+        BackgroundColor3 = THEME.Sidebar,
+        BorderSizePixel = 0,
+        Position = UDim2.new(0, 0, 1, -40),
+        Size = UDim2.new(1, 0, 0, 40),
+    }, main)
+    new("Frame", {
+        BackgroundColor3 = THEME.Stroke,
+        BorderSizePixel = 0,
+        Position = UDim2.fromOffset(0, 0),
+        Size = UDim2.new(1, 0, 0, 1),
+    }, plrFrame)
+    local plrAvatar = new("ImageLabel", {
+        BackgroundColor3 = THEME.Elem,
+        BorderSizePixel = 0,
+        AnchorPoint = Vector2.new(0, 0.5),
+        Position = UDim2.new(0, 10, 0.5, 0),
+        Size = UDim2.fromOffset(26, 26),
+        Image = "",
+    }, plrFrame)
+    corner(plrAvatar, 13)
+    stroke(plrAvatar, THEME.Stroke, 1)
+    local plrDisp = lbl(plrFrame, LP.DisplayName, 12, THEME.Text, FONT_BOLD)
+    plrDisp.Position = UDim2.fromOffset(44, 5)
+    plrDisp.Size = UDim2.new(1, -78, 0, 15)
+    local plrUser = lbl(plrFrame, "@" .. LP.Name, 10, THEME.SubText, FONT_REG)
+    plrUser.Position = UDim2.fromOffset(44, 20)
+    plrUser.Size = UDim2.new(1, -78, 0, 14)
+
+    task.spawn(function()
+        local ok, url = pcall(function()
+            return Players:GetUserThumbnailAsync(LP.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size48x48)
+        end)
+        if ok and url and plrAvatar.Parent then
+            plrAvatar.Image = url
+        end
+    end)
 
     local function makeCtrlBtn(sym, xOff, hoverBg)
         local b = new("TextButton", {
@@ -525,12 +531,12 @@ function Starlight:CreateWindow(cfg)
         })
     end)
 
-    -- Content pages container
+    -- Content pages container (portrait 1-column area between TabBar and Footer)
     local pagesHolder = new("Frame", {
         Name = "Elements",
         BackgroundTransparency = 1,
-        Position = UDim2.fromOffset(sideW + 8, 46),
-        Size = UDim2.new(1, -(sideW + 16), 1, -54),
+        Position = UDim2.fromOffset(8, 88),
+        Size = UDim2.new(1, -16, 1, -134),
     }, main)
 
     -- Mobile floating pill toggle (always usable on touch, or when minimized)
@@ -550,7 +556,7 @@ function Starlight:CreateWindow(cfg)
     corner(mobileBtn, 22)
     local mobStroke = stroke(mobileBtn, Color3.new(1, 1, 1), 1.5)
     accentGrad(mobStroke, 45)
-    addShadow(mobileBtn, 69, 0.45)
+    addShadow(mobileBtn, 69, 0.72)
 
     local allCols = {}
     -- Unified pointer dispatcher (zero RenderStepped loops)
@@ -966,8 +972,8 @@ function Starlight:CreateWindow(cfg)
             local vp = getViewport()
             local d = pos - s0
             mainWrap.Size = UDim2.fromOffset(
-                math.clamp(math.floor(z0.X + d.X), 340, math.max(340, vp.X - 8)),
-                math.clamp(math.floor(z0.Y + d.Y), 240, math.max(240, vp.Y - 20))
+                math.clamp(math.floor(z0.X + d.X), 320, math.max(320, vp.X - 8)),
+                math.clamp(math.floor(z0.Y + d.Y), 420, math.max(420, vp.Y - 20))
             )
             savedSize = mainWrap.Size
         end
@@ -1211,9 +1217,9 @@ function Starlight:CreateWindow(cfg)
 
     local function styleTab(tab, on, instant)
         local info = instant and TweenInfo.new(0) or TW_UI
-        tw(tab.btn, { BackgroundTransparency = on and 0.15 or 1 }, info)
+        tw(tab.btn, { BackgroundTransparency = on and 0.1 or 0.85 }, info)
         tw(tab.txt, { TextColor3 = on and THEME.Text or THEME.SubText }, info)
-        tw(tab.bar, { BackgroundTransparency = on and 0 or 1, Size = UDim2.fromOffset(3, on and 18 or 0) }, info)
+        tw(tab.bar, { BackgroundTransparency = on and 0 or 1, Size = UDim2.new(on and 0.72 or 0, 0, 0, 2) }, info)
         if tab.ic then
             tw(tab.ic, { TextColor3 = on and THEME.AccentSolid or THEME.SubText }, info)
         end
@@ -1260,14 +1266,16 @@ function Starlight:CreateWindow(cfg)
         searchOpen = not searchOpen
         if searchOpen then
             searchWrap.Visible = true
-            local targetW = (getViewport().X < 680) and 105 or 155
+            local targetW = math.clamp(mainWrap.AbsoluteSize.X - 184, 110, 190)
             tw(searchWrap, { Size = UDim2.fromOffset(targetW, 24) }, TW_UI)
+            brandTitle.Visible = false
             subLbl.Visible = false
             searchBox:CaptureFocus()
         else
             searchBox.Text = ""
             applySearchFilter("")
             local t = tw(searchWrap, { Size = UDim2.fromOffset(0, 24) }, TW_FAST)
+            brandTitle.Visible = true
             subLbl.Visible = true
             if t then t.Completed:Connect(function() if not searchOpen and searchWrap.Parent then searchWrap.Visible = false end end) else searchWrap.Visible = false end
         end
@@ -1335,6 +1343,164 @@ function Starlight:CreateWindow(cfg)
                 if ec.Callback then ec.Callback() end
             end)
             local o = { Instance = r, Values = ec }
+            local leftColors, rightColors = 0, 0
+            function o:AddColorPicker(cpCfg, cpIdx)
+                cpCfg = cpCfg or {}
+                local side = (cpCfg.Side == "Right") and "Right" or "Left"
+                local col = cpCfg.CurrentValue or Color3.fromRGB(255, 255, 255)
+                local hasAlpha = (cpCfg.Transparency ~= nil or cpCfg.Alpha ~= nil)
+                local alp = tonumber(cpCfg.Transparency or cpCfg.Alpha) or 0
+                local holderPos, holderAnchor
+                if side == "Right" then
+                    local rx = -(4 + rightColors * 26)
+                    rightColors += 1
+                    holderAnchor = Vector2.new(1, 0.5)
+                    holderPos = UDim2.new(1, rx, 0.5, 0)
+                else
+                    local lx = 4 + leftColors * 26
+                    leftColors += 1
+                    holderAnchor = Vector2.new(0, 0.5)
+                    holderPos = UDim2.new(0, lx, 0.5, 0)
+                end
+                local holder = new("Frame", {
+                    Name = "CP_" .. tostring(cpIdx or (leftColors + rightColors)),
+                    AnchorPoint = holderAnchor,
+                    Position = holderPos,
+                    Size = UDim2.fromOffset(22, 22),
+                    BackgroundColor3 = THEME.Elem,
+                    BorderSizePixel = 0,
+                    ClipsDescendants = true,
+                    ZIndex = 6,
+                }, r)
+                corner(holder, 5)
+                if hasAlpha then
+                    local c1 = Color3.fromRGB(190, 194, 204)
+                    local c2 = Color3.fromRGB(125, 130, 140)
+                    new("Frame", { Size = UDim2.fromScale(0.5, 0.5), Position = UDim2.fromScale(0, 0), BackgroundColor3 = c1, BorderSizePixel = 0, ZIndex = 6 }, holder)
+                    new("Frame", { Size = UDim2.fromScale(0.5, 0.5), Position = UDim2.fromScale(0.5, 0), BackgroundColor3 = c2, BorderSizePixel = 0, ZIndex = 6 }, holder)
+                    new("Frame", { Size = UDim2.fromScale(0.5, 0.5), Position = UDim2.fromScale(0, 0.5), BackgroundColor3 = c2, BorderSizePixel = 0, ZIndex = 6 }, holder)
+                    new("Frame", { Size = UDim2.fromScale(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = c1, BorderSizePixel = 0, ZIndex = 6 }, holder)
+                end
+                local sw = new("TextButton", {
+                    Name = "SWATCH_" .. tostring(cpIdx or "CP"),
+                    Text = "", AutoButtonColor = false,
+                    Size = UDim2.fromScale(1, 1),
+                    BackgroundColor3 = col,
+                    BackgroundTransparency = hasAlpha and alp or 0,
+                    BorderSizePixel = 0,
+                    ZIndex = 7,
+                }, holder)
+                corner(sw, 5)
+                stroke(holder, THEME.StrokeHover, 1)
+
+                local padLeft = (leftColors > 0) and (6 + leftColors * 26) or 0
+                local padRight = (rightColors > 0) and (6 + rightColors * 26) or 0
+                bd.Position = UDim2.fromOffset(padLeft, 0)
+                bd.Size = UDim2.new(1, -(padLeft + padRight), 1, 0)
+                hit.Position = UDim2.fromOffset(padLeft, 0)
+                hit.Size = UDim2.new(1, -(padLeft + padRight), 1, 0)
+
+                local cpObj = { Instance = sw, Values = cpCfg }
+                local function apply(c, a, fire)
+                    col = c
+                    cpCfg.CurrentValue = c
+                    sw.BackgroundColor3 = c
+                    if hasAlpha and a ~= nil then
+                        alp = a
+                        cpCfg.Transparency = a
+                        sw.BackgroundTransparency = a
+                    end
+                    if fire and cpCfg.Callback then cpCfg.Callback(c, a) end
+                end
+                sw.MouseButton1Click:Connect(function()
+                    openCp(sw, col, alp, hasAlpha, function(c, a) apply(c, a, true) end)
+                end)
+                function cpObj:Set(n)
+                    if type(n) == "table" and typeof(n.CurrentValue) == "Color3" then
+                        apply(n.CurrentValue, n.Transparency or n.Alpha, false)
+                    end
+                end
+                return cpObj
+            end
+            local leftColors, rightColors = 0, 0
+            function o:AddColorPicker(cpCfg, cpIdx)
+                cpCfg = cpCfg or {}
+                local side = (cpCfg.Side == "Right") and "Right" or "Left"
+                local col = cpCfg.CurrentValue or Color3.fromRGB(255, 255, 255)
+                local hasAlpha = (cpCfg.Transparency ~= nil or cpCfg.Alpha ~= nil)
+                local alp = tonumber(cpCfg.Transparency or cpCfg.Alpha) or 0
+                local holderPos, holderAnchor
+                if side == "Right" then
+                    local rx = -(4 + rightColors * 26)
+                    rightColors += 1
+                    holderAnchor = Vector2.new(1, 0.5)
+                    holderPos = UDim2.new(1, rx, 0.5, 0)
+                else
+                    local lx = 4 + leftColors * 26
+                    leftColors += 1
+                    holderAnchor = Vector2.new(0, 0.5)
+                    holderPos = UDim2.new(0, lx, 0.5, 0)
+                end
+                local holder = new("Frame", {
+                    Name = "CP_" .. tostring(cpIdx or (leftColors + rightColors)),
+                    AnchorPoint = holderAnchor,
+                    Position = holderPos,
+                    Size = UDim2.fromOffset(22, 22),
+                    BackgroundColor3 = THEME.Elem,
+                    BorderSizePixel = 0,
+                    ClipsDescendants = true,
+                    ZIndex = 6,
+                }, r)
+                corner(holder, 5)
+                if hasAlpha then
+                    local c1 = Color3.fromRGB(190, 194, 204)
+                    local c2 = Color3.fromRGB(125, 130, 140)
+                    new("Frame", { Size = UDim2.fromScale(0.5, 0.5), Position = UDim2.fromScale(0, 0), BackgroundColor3 = c1, BorderSizePixel = 0, ZIndex = 6 }, holder)
+                    new("Frame", { Size = UDim2.fromScale(0.5, 0.5), Position = UDim2.fromScale(0.5, 0), BackgroundColor3 = c2, BorderSizePixel = 0, ZIndex = 6 }, holder)
+                    new("Frame", { Size = UDim2.fromScale(0.5, 0.5), Position = UDim2.fromScale(0, 0.5), BackgroundColor3 = c2, BorderSizePixel = 0, ZIndex = 6 }, holder)
+                    new("Frame", { Size = UDim2.fromScale(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = c1, BorderSizePixel = 0, ZIndex = 6 }, holder)
+                end
+                local sw = new("TextButton", {
+                    Name = "SWATCH_" .. tostring(cpIdx or "CP"),
+                    Text = "", AutoButtonColor = false,
+                    Size = UDim2.fromScale(1, 1),
+                    BackgroundColor3 = col,
+                    BackgroundTransparency = hasAlpha and alp or 0,
+                    BorderSizePixel = 0,
+                    ZIndex = 7,
+                }, holder)
+                corner(sw, 5)
+                stroke(holder, THEME.StrokeHover, 1)
+
+                local padLeft = (leftColors > 0) and (6 + leftColors * 26) or 0
+                local padRight = (rightColors > 0) and (6 + rightColors * 26) or 0
+                bd.Position = UDim2.fromOffset(padLeft, 0)
+                bd.Size = UDim2.new(1, -(padLeft + padRight), 1, 0)
+                hit.Position = UDim2.fromOffset(padLeft, 0)
+                hit.Size = UDim2.new(1, -(padLeft + padRight), 1, 0)
+
+                local cpObj = { Instance = sw, Values = cpCfg }
+                local function apply(c, a, fire)
+                    col = c
+                    cpCfg.CurrentValue = c
+                    sw.BackgroundColor3 = c
+                    if hasAlpha and a ~= nil then
+                        alp = a
+                        cpCfg.Transparency = a
+                        sw.BackgroundTransparency = a
+                    end
+                    if fire and cpCfg.Callback then cpCfg.Callback(c, a) end
+                end
+                sw.MouseButton1Click:Connect(function()
+                    openCp(sw, col, alp, hasAlpha, function(c, a) apply(c, a, true) end)
+                end)
+                function cpObj:Set(n)
+                    if type(n) == "table" and typeof(n.CurrentValue) == "Color3" then
+                        apply(n.CurrentValue, n.Transparency or n.Alpha, false)
+                    end
+                end
+                return cpObj
+            end
             function o:Set(n)
                 if type(n) == "table" and n.Name ~= nil then
                     ec.Name = n.Name
@@ -1441,6 +1607,166 @@ function Starlight:CreateWindow(cfg)
             hit.MouseButton1Click:Connect(function() setVal(not val, true) end)
 
             local o = { Instance = r, Values = ec }
+            local leftColors, rightColors = 0, 0
+            function o:AddColorPicker(cpCfg, cpIdx)
+                cpCfg = cpCfg or {}
+                local side = (cpCfg.Side == "Right") and "Right" or "Left"
+                local col = cpCfg.CurrentValue or Color3.fromRGB(255, 255, 255)
+                local hasAlpha = (cpCfg.Transparency ~= nil or cpCfg.Alpha ~= nil)
+                local alp = tonumber(cpCfg.Transparency or cpCfg.Alpha) or 0
+                local holderPos, holderAnchor
+                local swBase = (styleMode == 1) and 30 or 48
+                if side == "Right" then
+                    local rx = -(swBase + rightColors * 24)
+                    rightColors += 1
+                    holderAnchor = Vector2.new(1, 0.5)
+                    holderPos = UDim2.new(1, rx, 0.5, 0)
+                else
+                    local lx = 4 + leftColors * 24
+                    leftColors += 1
+                    holderAnchor = Vector2.new(0, 0.5)
+                    holderPos = UDim2.new(0, lx, 0.5, 0)
+                end
+                local holder = new("Frame", {
+                    Name = "CP_" .. tostring(cpIdx or (leftColors + rightColors)),
+                    AnchorPoint = holderAnchor,
+                    Position = holderPos,
+                    Size = UDim2.fromOffset(20, 20),
+                    BackgroundColor3 = THEME.Elem,
+                    BorderSizePixel = 0,
+                    ClipsDescendants = true,
+                    ZIndex = 6,
+                }, r)
+                corner(holder, 5)
+                if hasAlpha then
+                    local c1 = Color3.fromRGB(190, 194, 204)
+                    local c2 = Color3.fromRGB(125, 130, 140)
+                    new("Frame", { Size = UDim2.fromScale(0.5, 0.5), Position = UDim2.fromScale(0, 0), BackgroundColor3 = c1, BorderSizePixel = 0, ZIndex = 6 }, holder)
+                    new("Frame", { Size = UDim2.fromScale(0.5, 0.5), Position = UDim2.fromScale(0.5, 0), BackgroundColor3 = c2, BorderSizePixel = 0, ZIndex = 6 }, holder)
+                    new("Frame", { Size = UDim2.fromScale(0.5, 0.5), Position = UDim2.fromScale(0, 0.5), BackgroundColor3 = c2, BorderSizePixel = 0, ZIndex = 6 }, holder)
+                    new("Frame", { Size = UDim2.fromScale(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = c1, BorderSizePixel = 0, ZIndex = 6 }, holder)
+                end
+                local sw = new("TextButton", {
+                    Name = "SWATCH_" .. tostring(cpIdx or "CP"),
+                    Text = "", AutoButtonColor = false,
+                    Size = UDim2.fromScale(1, 1),
+                    BackgroundColor3 = col,
+                    BackgroundTransparency = hasAlpha and alp or 0,
+                    BorderSizePixel = 0,
+                    ZIndex = 7,
+                }, holder)
+                corner(sw, 5)
+                stroke(holder, THEME.StrokeHover, 1)
+
+                local newTx = tx + ((leftColors > 0) and (leftColors * 24 + 2) or 0)
+                local rightPad = 54 + rightColors * 24
+                hl.Position = UDim2.fromOffset(newTx, 0)
+                hl.Size = UDim2.new(1, -(newTx + rightPad), 1, 0)
+                hit.Position = UDim2.fromOffset(math.max(0, newTx - 2), 0)
+                hit.Size = UDim2.new(1, -math.max(0, newTx - 2), 1, 0)
+
+                local cpObj = { Instance = sw, Values = cpCfg }
+                local function apply(c, a, fire)
+                    col = c
+                    cpCfg.CurrentValue = c
+                    sw.BackgroundColor3 = c
+                    if hasAlpha and a ~= nil then
+                        alp = a
+                        cpCfg.Transparency = a
+                        sw.BackgroundTransparency = a
+                    end
+                    if fire and cpCfg.Callback then cpCfg.Callback(c, a) end
+                end
+                sw.MouseButton1Click:Connect(function()
+                    openCp(sw, col, alp, hasAlpha, function(c, a) apply(c, a, true) end)
+                end)
+                function cpObj:Set(n)
+                    if type(n) == "table" and typeof(n.CurrentValue) == "Color3" then
+                        apply(n.CurrentValue, n.Transparency or n.Alpha, false)
+                    end
+                end
+                return cpObj
+            end
+            local leftColors, rightColors = 0, 0
+            function o:AddColorPicker(cpCfg, cpIdx)
+                cpCfg = cpCfg or {}
+                local side = (cpCfg.Side == "Right") and "Right" or "Left"
+                local col = cpCfg.CurrentValue or Color3.fromRGB(255, 255, 255)
+                local hasAlpha = (cpCfg.Transparency ~= nil or cpCfg.Alpha ~= nil)
+                local alp = tonumber(cpCfg.Transparency or cpCfg.Alpha) or 0
+                local holderPos, holderAnchor
+                local swBase = (styleMode == 1) and 30 or 48
+                if side == "Right" then
+                    local rx = -(swBase + rightColors * 24)
+                    rightColors += 1
+                    holderAnchor = Vector2.new(1, 0.5)
+                    holderPos = UDim2.new(1, rx, 0.5, 0)
+                else
+                    local lx = 4 + leftColors * 24
+                    leftColors += 1
+                    holderAnchor = Vector2.new(0, 0.5)
+                    holderPos = UDim2.new(0, lx, 0.5, 0)
+                end
+                local holder = new("Frame", {
+                    Name = "CP_" .. tostring(cpIdx or (leftColors + rightColors)),
+                    AnchorPoint = holderAnchor,
+                    Position = holderPos,
+                    Size = UDim2.fromOffset(20, 20),
+                    BackgroundColor3 = THEME.Elem,
+                    BorderSizePixel = 0,
+                    ClipsDescendants = true,
+                    ZIndex = 6,
+                }, r)
+                corner(holder, 5)
+                if hasAlpha then
+                    local c1 = Color3.fromRGB(190, 194, 204)
+                    local c2 = Color3.fromRGB(125, 130, 140)
+                    new("Frame", { Size = UDim2.fromScale(0.5, 0.5), Position = UDim2.fromScale(0, 0), BackgroundColor3 = c1, BorderSizePixel = 0, ZIndex = 6 }, holder)
+                    new("Frame", { Size = UDim2.fromScale(0.5, 0.5), Position = UDim2.fromScale(0.5, 0), BackgroundColor3 = c2, BorderSizePixel = 0, ZIndex = 6 }, holder)
+                    new("Frame", { Size = UDim2.fromScale(0.5, 0.5), Position = UDim2.fromScale(0, 0.5), BackgroundColor3 = c2, BorderSizePixel = 0, ZIndex = 6 }, holder)
+                    new("Frame", { Size = UDim2.fromScale(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = c1, BorderSizePixel = 0, ZIndex = 6 }, holder)
+                end
+                local sw = new("TextButton", {
+                    Name = "SWATCH_" .. tostring(cpIdx or "CP"),
+                    Text = "", AutoButtonColor = false,
+                    Size = UDim2.fromScale(1, 1),
+                    BackgroundColor3 = col,
+                    BackgroundTransparency = hasAlpha and alp or 0,
+                    BorderSizePixel = 0,
+                    ZIndex = 7,
+                }, holder)
+                corner(sw, 5)
+                stroke(holder, THEME.StrokeHover, 1)
+
+                local newTx = tx + ((leftColors > 0) and (leftColors * 24 + 2) or 0)
+                local rightPad = 54 + rightColors * 24
+                hl.Position = UDim2.fromOffset(newTx, 0)
+                hl.Size = UDim2.new(1, -(newTx + rightPad), 1, 0)
+                hit.Position = UDim2.fromOffset(math.max(0, newTx - 2), 0)
+                hit.Size = UDim2.new(1, -math.max(0, newTx - 2), 1, 0)
+
+                local cpObj = { Instance = sw, Values = cpCfg }
+                local function apply(c, a, fire)
+                    col = c
+                    cpCfg.CurrentValue = c
+                    sw.BackgroundColor3 = c
+                    if hasAlpha and a ~= nil then
+                        alp = a
+                        cpCfg.Transparency = a
+                        sw.BackgroundTransparency = a
+                    end
+                    if fire and cpCfg.Callback then cpCfg.Callback(c, a) end
+                end
+                sw.MouseButton1Click:Connect(function()
+                    openCp(sw, col, alp, hasAlpha, function(c, a) apply(c, a, true) end)
+                end)
+                function cpObj:Set(n)
+                    if type(n) == "table" and typeof(n.CurrentValue) == "Color3" then
+                        apply(n.CurrentValue, n.Transparency or n.Alpha, false)
+                    end
+                end
+                return cpObj
+            end
             function o:_onStateChanged(fn)
                 onToggleSyncs[#onToggleSyncs + 1] = fn
             end
@@ -1645,16 +1971,33 @@ function Starlight:CreateWindow(cfg)
                     hl.Text = tostring(n.Name)
                 end
             end
+            local lblLeftColors, lblRightColors = 0, 0
             function o:AddColorPicker(cpCfg, cpIdx)
                 cpCfg = cpCfg or {}
+                local side = (cpCfg.Side == "Left") and "Left" or "Right"
                 local hasAlpha = (cpCfg.Transparency ~= nil) or (cpCfg.Alpha ~= nil)
                 local col = typeof(cpCfg.CurrentValue) == "Color3" and cpCfg.CurrentValue or Color3.fromRGB(255, 100, 210)
                 local alp = tonumber(cpCfg.Transparency or cpCfg.Alpha) or 0
-                hl.Size = UDim2.new(1, -60, 1, 0)
+                local holderPos, holderAnchor
+                if side == "Left" then
+                    local lx = 4 + lblLeftColors * 26
+                    lblLeftColors += 1
+                    holderAnchor = Vector2.new(0, 0.5)
+                    holderPos = UDim2.new(0, lx, 0.5, 0)
+                else
+                    local rx = -(4 + lblRightColors * 26)
+                    lblRightColors += 1
+                    holderAnchor = Vector2.new(1, 0.5)
+                    holderPos = UDim2.new(1, rx, 0.5, 0)
+                end
+                local newTx = tx + ((lblLeftColors > 0) and (lblLeftColors * 26 + 2) or 0)
+                local rightPad = 8 + lblRightColors * 26
+                hl.Position = UDim2.fromOffset(newTx, 0)
+                hl.Size = UDim2.new(1, -(newTx + rightPad), 1, 0)
 
                 local holder = new("Frame", {
-                    AnchorPoint = Vector2.new(1, 0.5),
-                    Position = UDim2.new(1, -4, 0.5, 0),
+                    AnchorPoint = holderAnchor,
+                    Position = holderPos,
                     Size = UDim2.fromOffset(22, 22),
                     BackgroundColor3 = Color3.fromRGB(115, 120, 132),
                     BorderSizePixel = 0,
@@ -1777,6 +2120,10 @@ function Starlight:CreateWindow(cfg)
                     tw(ddPop, { Size = UDim2.fromOffset(w, h) }, TW_UI)
                 end)
                 local d = { Instance = dd, Values = dc }
+                function d:Refresh(newOpts)
+                    opts = type(newOpts) == "table" and newOpts or {}
+                    dc.Options = opts
+                end
                 function d:Set(n)
                     if type(n) ~= "table" then return end
                     if type(n.Options) == "table" then opts = n.Options; dc.Options = opts end
@@ -2008,61 +2355,71 @@ function Starlight:CreateWindow(cfg)
         return Container
     end
 
-    -- Tabs management
+    -- Tabs management (Portrait Horizontal Tab Bar + 1-Column Vertical Flow)
     local allTabPages = {}
-    local secOrd = 0
+    local navOrd = 0
 
     function Window:CreateTabSection(secName, showHeader)
-        secOrd += 1
-        local sec = new("Frame", {
-            Name = "Section_" .. tostring(secName or "Main"),
-            BackgroundTransparency = 1,
-            Size = UDim2.new(1, 0, 0, 0),
-            AutomaticSize = Enum.AutomaticSize.Y,
-            LayoutOrder = secOrd,
-        }, navScroll)
-        new("UIListLayout", { Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder }, sec)
-        if showHeader ~= false and secName and secName ~= "" then
-            local h = lbl(sec, string.upper(tostring(secName)), 10, THEME.DimText, FONT_BOLD)
-            h.Size = UDim2.new(1, 0, 0, 18)
-            new("UIPadding", { PaddingLeft = UDim.new(0, 6) }, h)
+        if navOrd > 0 then
+            navOrd += 1
+            new("Frame", {
+                Name = "Sep_" .. tostring(secName or navOrd),
+                BackgroundColor3 = THEME.StrokeHover,
+                BackgroundTransparency = 0.35,
+                BorderSizePixel = 0,
+                Size = UDim2.fromOffset(1, 16),
+                LayoutOrder = navOrd,
+            }, navScroll)
         end
 
-        local TS = { Instance = sec }
-        local tabOrd = 0
+        local TS = { Instance = navScroll }
         function TS:CreateTab(tCfg, tIdx)
             tCfg = tCfg or {}
-            tabOrd += 1
-            local cols = tonumber(tCfg.Columns) or 2
+            navOrd += 1
             local btn = new("TextButton", {
                 Name = "TAB_" .. tostring(tIdx or tCfg.Name),
                 Text = "", AutoButtonColor = false,
-                Size = UDim2.new(1, 0, 0, 32),
+                Size = UDim2.fromOffset(0, 26),
+                AutomaticSize = Enum.AutomaticSize.X,
                 BackgroundColor3 = THEME.ElemHover,
-                BackgroundTransparency = 1,
+                BackgroundTransparency = 0.85,
                 BorderSizePixel = 0,
-                LayoutOrder = tabOrd,
-            }, sec)
+                LayoutOrder = navOrd,
+            }, navScroll)
             corner(btn, 6)
+            local inner = new("Frame", {
+                BackgroundTransparency = 1,
+                Size = UDim2.fromOffset(0, 26),
+                AutomaticSize = Enum.AutomaticSize.X,
+            }, btn)
+            new("UIListLayout", {
+                FillDirection = Enum.FillDirection.Horizontal,
+                VerticalAlignment = Enum.VerticalAlignment.Center,
+                Padding = UDim.new(0, 5),
+                SortOrder = Enum.SortOrder.LayoutOrder,
+            }, inner)
+            new("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }, inner)
+
+            local ic = nil
+            if tCfg.IconChar then
+                ic = lbl(inner, tCfg.IconChar, 12, THEME.SubText, FONT_MED, Enum.TextXAlignment.Center)
+                ic.Size = UDim2.fromOffset(14, 26)
+                ic.LayoutOrder = 1
+            end
+            local txt = lbl(inner, tCfg.Name or "Tab", 12, THEME.SubText, FONT_MED, Enum.TextXAlignment.Center)
+            txt.Size = UDim2.fromOffset(0, 26)
+            txt.AutomaticSize = Enum.AutomaticSize.X
+            txt.LayoutOrder = 2
+
             local bar = new("Frame", {
-                AnchorPoint = Vector2.new(0, 0.5),
-                Position = UDim2.new(0, 0, 0.5, 0),
-                Size = UDim2.fromOffset(3, 16),
+                AnchorPoint = Vector2.new(0.5, 1),
+                Position = UDim2.new(0.5, 0, 1, 0),
+                Size = UDim2.new(0, 0, 0, 2),
                 BackgroundColor3 = THEME.AccentSolid,
                 BackgroundTransparency = 1,
                 BorderSizePixel = 0,
             }, btn)
             corner(bar, 2)
-            local ic = nil
-            local textX = 12
-            if tCfg.IconChar then
-                ic = lbl(btn, tCfg.IconChar, 13, THEME.SubText, FONT_MED, Enum.TextXAlignment.Center)
-                ic.Position = UDim2.fromOffset(8, 0); ic.Size = UDim2.fromOffset(18, 32)
-                textX = 30
-            end
-            local txt = lbl(btn, tCfg.Name or "Tab", 13, THEME.SubText, FONT_MED)
-            txt.Position = UDim2.fromOffset(textX, 0)
-            txt.Size = UDim2.new(1, -(textX + 6), 1, 0)
 
             local page = new("Frame", {
                 Name = "PAGE_" .. tostring(tIdx or tCfg.Name),
@@ -2071,25 +2428,23 @@ function Starlight:CreateWindow(cfg)
                 Visible = false,
             }, pagesHolder)
 
-            local colFrames = {}
-            for c = 1, cols do
-                local sf = new("ScrollingFrame", {
-                    Name = "Col_" .. c,
-                    BackgroundTransparency = 1,
-                    BorderSizePixel = 0,
-                    ScrollBarThickness = 3,
-                    ScrollBarImageColor3 = THEME.StrokeHover,
-                    Position = UDim2.new((c - 1) / cols, (c == 1) and 0 or 4, 0, 0),
-                    Size = UDim2.new(1 / cols, (cols == 1) and 0 or -4, 1, 0),
-                    CanvasSize = UDim2.new(),
-                }, page)
-                local cl = new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, sf)
-                cl:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-                    sf.CanvasSize = UDim2.fromOffset(0, cl.AbsoluteContentSize.Y + 10)
-                end)
-                colFrames[c] = sf
-                allCols[#allCols + 1] = sf
-            end
+            -- Portrait 1-column smooth vertical ScrollingFrame
+            local sf = new("ScrollingFrame", {
+                Name = "Col_1",
+                BackgroundTransparency = 1,
+                BorderSizePixel = 0,
+                ScrollBarThickness = 3,
+                ScrollBarImageColor3 = THEME.StrokeHover,
+                Position = UDim2.fromOffset(0, 0),
+                Size = UDim2.fromScale(1, 1),
+                CanvasSize = UDim2.new(),
+            }, page)
+            local cl = new("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }, sf)
+            new("UIPadding", { PaddingTop = UDim.new(0, 2), PaddingBottom = UDim.new(0, 8), PaddingRight = UDim.new(0, 4) }, sf)
+            cl:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+                sf.CanvasSize = UDim2.fromOffset(0, cl.AbsoluteContentSize.Y + 12)
+            end)
+            allCols[#allCols + 1] = sf
 
             local T = { Active = false, btn = btn, bar = bar, txt = txt, ic = ic, page = page, Instances = { Button = btn, Page = page } }
             allTabs[#allTabs + 1] = T
@@ -2108,14 +2463,14 @@ function Starlight:CreateWindow(cfg)
             function T:CreateGroupbox(gbCfg, gbIdx)
                 gbCfg = gbCfg or {}
                 gbOrd += 1
-                local col = colFrames[math.clamp(tonumber(gbCfg.Column) or 1, 1, cols)]
+                local colHint = math.max(1, tonumber(gbCfg.Column) or 1)
                 local gb = new("Frame", {
                     Name = "GB_" .. tostring(gbIdx or gbCfg.Name),
                     BackgroundColor3 = THEME.Group,
                     BorderSizePixel = 0,
-                    Size = UDim2.new(1, -4, 0, 38),
-                    LayoutOrder = gbOrd,
-                }, col)
+                    Size = UDim2.new(1, -2, 0, 40),
+                    LayoutOrder = (colHint * 100) + gbOrd,
+                }, sf)
                 corner(gb, 8)
                 stroke(gb, THEME.Stroke, 1)
 
@@ -2123,10 +2478,17 @@ function Starlight:CreateWindow(cfg)
                 local hdr = lbl(gb, gbTitle, 11, THEME.SubText, FONT_BOLD)
                 hdr.Position = UDim2.fromOffset(10, 0)
                 hdr.Size = UDim2.new(1, -20, 0, 28)
+                new("Frame", {
+                    BackgroundColor3 = THEME.Stroke,
+                    BackgroundTransparency = 0.35,
+                    BorderSizePixel = 0,
+                    Position = UDim2.fromOffset(8, 28),
+                    Size = UDim2.new(1, -16, 0, 1),
+                }, gb)
 
                 local body = new("Frame", {
                     BackgroundTransparency = 1,
-                    Position = UDim2.fromOffset(8, 28),
+                    Position = UDim2.fromOffset(8, 32),
                     Size = UDim2.new(1, -16, 0, 0),
                 }, gb)
                 local bl = new("UIListLayout", { Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }, body)
@@ -2136,7 +2498,7 @@ function Starlight:CreateWindow(cfg)
                     if h == lastH then return end
                     lastH = h
                     body.Size = UDim2.new(1, -16, 0, h)
-                    gb.Size = UDim2.new(1, -4, 0, h + 38)
+                    gb.Size = UDim2.new(1, -2, 0, h + 42)
                 end)
 
                 local eOrd = 0
@@ -2149,15 +2511,15 @@ function Starlight:CreateWindow(cfg)
                 tbCfg = tbCfg or {}
                 gbOrd += 1
                 local styleMode = tonumber(tbCfg.Style) or 1
-                local col = colFrames[math.clamp(tonumber(tbCfg.Column) or 1, 1, cols)]
+                local colHint = math.max(1, tonumber(tbCfg.Column) or 1)
                 local wrap = new("Frame", {
                     Name = "TABBOX_" .. tostring(tbIdx or "Tabbox"),
                     BackgroundColor3 = THEME.Group,
                     BackgroundTransparency = (styleMode == 2) and 0 or 1,
                     BorderSizePixel = 0,
-                    Size = UDim2.new(1, -4, 0, 44),
-                    LayoutOrder = gbOrd,
-                }, col)
+                    Size = UDim2.new(1, -2, 0, 44),
+                    LayoutOrder = (colHint * 100) + gbOrd,
+                }, sf)
                 if styleMode == 2 then
                     corner(wrap, 8)
                     stroke(wrap, THEME.Stroke, 1)
@@ -2294,7 +2656,7 @@ function Starlight:CreateWindow(cfg)
 
         local function syncHomeLayout()
             local w = col1.AbsoluteSize.X
-            if w > 0 and w < 390 then
+            if w <= 0 or w < 520 then
                 leftCol.Size = UDim2.new(1, 0, 0, 284)
                 leftCol.Position = UDim2.fromOffset(0, 0)
                 rightCol.Size = UDim2.new(1, 0, 0, 284)
