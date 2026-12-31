@@ -377,11 +377,41 @@ function Starlight:CreateWindow(cfg)
         end)
         return b
     end
+    local function makeImgCtrlBtn(assetId, xOff)
+        local b = new("TextButton", {
+            Text = "",
+            AutoButtonColor = false,
+            AnchorPoint = Vector2.new(1, 0.5),
+            Position = UDim2.new(1, xOff, 0.5, 0),
+            Size = UDim2.fromOffset(22, 22),
+            BackgroundColor3 = THEME.Elem,
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+        }, topbar)
+        corner(b, 6)
+        local img = new("ImageLabel", {
+            BackgroundTransparency = 1,
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.fromScale(0.5, 0.5),
+            Size = UDim2.fromOffset(14, 14),
+            Image = assetId,
+            ImageColor3 = THEME.SubText,
+        }, b)
+        b.MouseEnter:Connect(function()
+            tw(b, { BackgroundTransparency = 0, BackgroundColor3 = THEME.ElemHover }, TW_FAST)
+            tw(img, { ImageColor3 = THEME.Text }, TW_FAST)
+        end)
+        b.MouseLeave:Connect(function()
+            tw(b, { BackgroundTransparency = 1 }, TW_FAST)
+            tw(img, { ImageColor3 = THEME.SubText }, TW_FAST)
+        end)
+        return b
+    end
     local btnClose = makeCtrlBtn("×", -10, Color3.fromRGB(185, 55, 65))
     local btnMax = makeCtrlBtn("□", -36, THEME.ElemHover)
     local btnMin = makeCtrlBtn("–", -62, THEME.ElemHover)
-    local btnBell = makeCtrlBtn("🔔", -90, THEME.ElemHover)
-    local btnSearch = makeCtrlBtn("🔍", -116, THEME.ElemHover)
+    local btnBell = makeImgCtrlBtn("rbxassetid://6034304908", -90)
+    local btnSearch = makeImgCtrlBtn("rbxassetid://6031154871", -116)
 
     local searchWrap = new("Frame", {
         AnchorPoint = Vector2.new(1, 0.5),
@@ -1285,8 +1315,8 @@ function Starlight:CreateWindow(cfg)
                 accentGrad(bd, 0)
                 accentGrad(st, 0)
             end
-            local ico = ec.IconChar or ((styleMode == 1) and "▶" or "◎")
-            local hl = lbl(bd, ico .. "  " .. tostring(ec.Name or "Button"), 13, THEME.Text, FONT_BOLD, Enum.TextXAlignment.Center)
+            local ico = ec.IconChar and (tostring(ec.IconChar) .. "  ") or ""
+            local hl = lbl(bd, ico .. tostring(ec.Name or "Button"), 13, THEME.Text, FONT_BOLD, Enum.TextXAlignment.Center)
             hl.Size = UDim2.fromScale(1, 1)
             local hit = new("TextButton", { Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, r)
             local bScale = new("UIScale", { Scale = 1 }, bd)
@@ -1308,7 +1338,7 @@ function Starlight:CreateWindow(cfg)
             function o:Set(n)
                 if type(n) == "table" and n.Name ~= nil then
                     ec.Name = n.Name
-                    hl.Text = ico .. "  " .. tostring(n.Name)
+                    hl.Text = ico .. tostring(n.Name)
                 end
             end
             return o
@@ -1320,13 +1350,15 @@ function Starlight:CreateWindow(cfg)
             local val = not not ec.CurrentValue
             local r = makeRow(30, false, ec.Name)
             r.Name = "TOGGLE_" .. tostring(eidx or ec.Name)
-            local ico = ec.IconChar or ((styleMode == 1) and "⬡" or "≡")
-            local il = lbl(r, ico, 13, THEME.SubText, FONT_MED, Enum.TextXAlignment.Center)
-            il.Position = UDim2.fromOffset(2, 0)
-            il.Size = UDim2.fromOffset(20, 30)
+            local tx = 8
+            if ec.IconChar then
+                local il = lbl(r, ec.IconChar, 13, THEME.SubText, FONT_MED, Enum.TextXAlignment.Center)
+                il.Position = UDim2.fromOffset(4, 0); il.Size = UDim2.fromOffset(18, 30)
+                tx = 26
+            end
             local hl = lbl(r, ec.Name or "Toggle", 13, THEME.Text, FONT_MED)
-            hl.Position = UDim2.fromOffset(26, 0)
-            hl.Size = UDim2.new(1, -84, 1, 0)
+            hl.Position = UDim2.fromOffset(tx, 0)
+            hl.Size = UDim2.new(1, -(tx + 54), 1, 0)
 
             local setVisual
             if styleMode == 1 then
@@ -1438,10 +1470,14 @@ function Starlight:CreateWindow(cfg)
             local r = makeRow(42, false, ec.Name)
             r.Name = "SLIDER_" .. tostring(eidx or ec.Name)
 
-            local il = lbl(r, ec.IconChar or "📶", 12, THEME.SubText, FONT_MED, Enum.TextXAlignment.Center)
-            il.Position = UDim2.fromOffset(2, 0); il.Size = UDim2.fromOffset(20, 22)
+            local tx = 8
+            if ec.IconChar then
+                local il = lbl(r, ec.IconChar, 12, THEME.SubText, FONT_MED, Enum.TextXAlignment.Center)
+                il.Position = UDim2.fromOffset(4, 0); il.Size = UDim2.fromOffset(18, 22)
+                tx = 26
+            end
             local hl = lbl(r, ec.Name or "Slider", 13, THEME.Text, FONT_MED)
-            hl.Position = UDim2.fromOffset(26, 0); hl.Size = UDim2.new(1, -120, 0, 22)
+            hl.Position = UDim2.fromOffset(tx, 0); hl.Size = UDim2.new(1, -(tx + 92), 0, 22)
 
             local valWrap = new("Frame", {
                 BackgroundTransparency = 1,
@@ -1533,10 +1569,14 @@ function Starlight:CreateWindow(cfg)
             ec = ec or {}
             local r = makeRow(34, false, ec.Name)
             r.Name = "INPUT_" .. tostring(eidx or ec.Name)
-            local il = lbl(r, ec.IconChar or "⌨", 12, THEME.SubText, FONT_MED, Enum.TextXAlignment.Center)
-            il.Position = UDim2.fromOffset(2, 0); il.Size = UDim2.fromOffset(20, 34)
+            local tx = 8
+            if ec.IconChar then
+                local il = lbl(r, ec.IconChar, 12, THEME.SubText, FONT_MED, Enum.TextXAlignment.Center)
+                il.Position = UDim2.fromOffset(4, 0); il.Size = UDim2.fromOffset(18, 34)
+                tx = 26
+            end
             local hl = lbl(r, ec.Name or "Input", 13, THEME.Text, FONT_MED)
-            hl.Position = UDim2.fromOffset(26, 0); hl.Size = UDim2.new(1, -150, 1, 0)
+            hl.Position = UDim2.fromOffset(tx, 0); hl.Size = UDim2.new(1, -(tx + 124), 1, 0)
 
             local boxWrap = new("Frame", {
                 AnchorPoint = Vector2.new(1, 0.5),
@@ -1589,10 +1629,14 @@ function Starlight:CreateWindow(cfg)
             ec = ec or {}
             local r = makeRow(28, false, ec.Name)
             r.Name = "LBL_" .. tostring(eidx or ec.Name)
-            local il = lbl(r, ec.IconChar or "◈", 12, THEME.SubText, FONT_MED, Enum.TextXAlignment.Center)
-            il.Position = UDim2.fromOffset(2, 0); il.Size = UDim2.fromOffset(20, 28)
+            local tx = 8
+            if ec.IconChar then
+                local il = lbl(r, ec.IconChar, 12, THEME.SubText, FONT_MED, Enum.TextXAlignment.Center)
+                il.Position = UDim2.fromOffset(4, 0); il.Size = UDim2.fromOffset(18, 28)
+                tx = 26
+            end
             local hl = lbl(r, ec.Name or "", 13, THEME.Text, FONT_MED)
-            hl.Position = UDim2.fromOffset(26, 0); hl.Size = UDim2.new(1, -30, 1, 0)
+            hl.Position = UDim2.fromOffset(tx, 0); hl.Size = UDim2.new(1, -(tx + 8), 1, 0)
 
             local o = { Instance = r, Values = ec }
             function o:Set(n)
@@ -1767,11 +1811,15 @@ function Starlight:CreateWindow(cfg)
                 r.Visible = false
             end
 
-            local il = lbl(r, ec.IconChar or "⌨", 12, THEME.SubText, FONT_MED, Enum.TextXAlignment.Center)
-            il.Position = UDim2.fromOffset(2, 0); il.Size = UDim2.fromOffset(20, 30)
+            local tx = 8
+            if ec.IconChar then
+                local il = lbl(r, ec.IconChar, 12, THEME.SubText, FONT_MED, Enum.TextXAlignment.Center)
+                il.Position = UDim2.fromOffset(4, 0); il.Size = UDim2.fromOffset(18, 30)
+                tx = 26
+            end
             local hl = lbl(r, ec.Name or "Keybind", 13, THEME.Text, FONT_MED)
-            hl.Position = UDim2.fromOffset(26, 0)
-            hl.Size = UDim2.new(1, ec.IsMenuKey and -104 or -134, 1, 0)
+            hl.Position = UDim2.fromOffset(tx, 0)
+            hl.Size = UDim2.new(1, -(tx + (ec.IsMenuKey and 78 or 108)), 1, 0)
 
             local modeBtn = nil
             if not ec.IsMenuKey then
@@ -1915,14 +1963,18 @@ function Starlight:CreateWindow(cfg)
             local r = makeRow(0, true, ec.Name)
             r.Name = "PARA_" .. tostring(eidx or ec.Name)
             new("UIPadding", { PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4) }, r)
-            local il = lbl(r, ec.IconChar or "💬", 12, THEME.SubText, FONT_MED, Enum.TextXAlignment.Center)
-            il.Position = UDim2.fromOffset(2, 0); il.Size = UDim2.fromOffset(20, 20)
+            local tx = 8
+            if ec.IconChar then
+                local il = lbl(r, ec.IconChar, 12, THEME.SubText, FONT_MED, Enum.TextXAlignment.Center)
+                il.Position = UDim2.fromOffset(4, 0); il.Size = UDim2.fromOffset(18, 20)
+                tx = 26
+            end
             local hl = lbl(r, ec.Name or "Paragraph", 13, THEME.Text, FONT_MED)
-            hl.Position = UDim2.fromOffset(26, 0); hl.Size = UDim2.new(1, -30, 0, 20)
+            hl.Position = UDim2.fromOffset(tx, 0); hl.Size = UDim2.new(1, -(tx + 8), 0, 20)
             local bodyTxt = new("TextLabel", {
                 BackgroundTransparency = 1,
-                Position = UDim2.fromOffset(26, 20),
-                Size = UDim2.new(1, -30, 0, 0),
+                Position = UDim2.fromOffset(tx, 20),
+                Size = UDim2.new(1, -(tx + 8), 0, 0),
                 AutomaticSize = Enum.AutomaticSize.Y,
                 TextWrapped = true,
                 Text = tostring(ec.Content or ""),
@@ -2067,7 +2119,8 @@ function Starlight:CreateWindow(cfg)
                 corner(gb, 8)
                 stroke(gb, THEME.Stroke, 1)
 
-                local hdr = lbl(gb, (gbCfg.IconChar or "⌘") .. "  " .. string.upper(tostring(gbCfg.Name or "")), 11, THEME.SubText, FONT_BOLD)
+                local gbTitle = (gbCfg.IconChar and (tostring(gbCfg.IconChar) .. "  ") or "") .. string.upper(tostring(gbCfg.Name or ""))
+                local hdr = lbl(gb, gbTitle, 11, THEME.SubText, FONT_BOLD)
                 hdr.Position = UDim2.fromOffset(10, 0)
                 hdr.Size = UDim2.new(1, -20, 0, 28)
 
@@ -2295,6 +2348,7 @@ function Starlight:CreateWindow(cfg)
             if type(setclipboard) == "function" then
                 pcall(setclipboard, string.format('game:GetService("TeleportService"):TeleportToPlaceInstance(%d, "%s")', game.PlaceId, game.JobId))
             end
+            Starlight:Notification({ Title = "Copied!", Content = "Join script copied to clipboard.", Duration = 2.5 })
         end)
 
         -- Discord Card
@@ -2305,6 +2359,7 @@ function Starlight:CreateWindow(cfg)
             local dh = new("TextButton", { Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, discCard)
             dh.MouseButton1Click:Connect(function()
                 if type(setclipboard) == "function" then pcall(setclipboard, tostring(hCfg.DiscordInvite)) end
+                Starlight:Notification({ Title = "Copied!", Content = "Discord invite copied to clipboard.", Duration = 2.5 })
             end)
         end
 
