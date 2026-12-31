@@ -380,6 +380,120 @@ function Starlight:CreateWindow(cfg)
     local btnClose = makeCtrlBtn("×", -10, Color3.fromRGB(185, 55, 65))
     local btnMax = makeCtrlBtn("□", -36, THEME.ElemHover)
     local btnMin = makeCtrlBtn("–", -62, THEME.ElemHover)
+    local btnBell = makeCtrlBtn("🔔", -90, THEME.ElemHover)
+    local btnSearch = makeCtrlBtn("🔍", -116, THEME.ElemHover)
+
+    local searchWrap = new("Frame", {
+        AnchorPoint = Vector2.new(1, 0.5),
+        Position = UDim2.new(1, -142, 0.5, 0),
+        Size = UDim2.fromOffset(0, 24),
+        BackgroundColor3 = THEME.Elem,
+        BorderSizePixel = 0,
+        ClipsDescendants = true,
+        Visible = false,
+    }, topbar)
+    corner(searchWrap, 6)
+    stroke(searchWrap, THEME.StrokeHover, 1)
+    local searchBox = new("TextBox", {
+        BackgroundTransparency = 1,
+        Position = UDim2.fromOffset(8, 0),
+        Size = UDim2.new(1, -16, 1, 0),
+        Font = FONT_MED,
+        TextSize = 12,
+        TextColor3 = THEME.Text,
+        PlaceholderColor3 = THEME.DimText,
+        PlaceholderText = "Search...",
+        Text = "",
+        TextXAlignment = Enum.TextXAlignment.Left,
+        ClearTextOnFocus = false,
+    }, searchWrap)
+
+    -- Bottom pill drag handle (authentic Starlight V2 touch)
+    local dragPill = new("TextButton", {
+        Name = "DragPill",
+        Text = "",
+        AutoButtonColor = false,
+        AnchorPoint = Vector2.new(0.5, 0),
+        Position = UDim2.new(0.5, 0, 1, 8),
+        Size = UDim2.fromOffset(108, 5),
+        BackgroundColor3 = Color3.fromRGB(220, 225, 240),
+        BackgroundTransparency = 0.55,
+        BorderSizePixel = 0,
+        ZIndex = 5,
+    }, mainWrap)
+    corner(dragPill, 3)
+    dragPill.MouseEnter:Connect(function()
+        tw(dragPill, { Size = UDim2.fromOffset(136, 6), BackgroundTransparency = 0.15 }, TW_FAST)
+    end)
+    dragPill.MouseLeave:Connect(function()
+        tw(dragPill, { Size = UDim2.fromOffset(108, 5), BackgroundTransparency = 0.55 }, TW_FAST)
+    end)
+
+    -- Notification container (bottom-right)
+    local notifHolder = new("Frame", {
+        Name = "Notifications",
+        BackgroundTransparency = 1,
+        AnchorPoint = Vector2.new(1, 1),
+        Position = UDim2.new(1, -14, 1, isTouch and -74 or -16),
+        Size = UDim2.fromOffset(268, 300),
+        ZIndex = 140,
+    }, gui)
+    new("UIListLayout", {
+        VerticalAlignment = Enum.VerticalAlignment.Bottom,
+        HorizontalAlignment = Enum.HorizontalAlignment.Right,
+        Padding = UDim.new(0, 8),
+        SortOrder = Enum.SortOrder.LayoutOrder,
+    }, notifHolder)
+
+    local notifCount = 0
+    function Starlight:Notification(nCfg)
+        nCfg = nCfg or {}
+        if not gui.Parent then return end
+        notifCount += 1
+        local dur = tonumber(nCfg.Duration) or 3.5
+
+        local card = new("Frame", {
+            BackgroundColor3 = THEME.Group,
+            BackgroundTransparency = 0.04,
+            BorderSizePixel = 0,
+            Size = UDim2.fromOffset(264, 58),
+            LayoutOrder = notifCount,
+            ClipsDescendants = true,
+            ZIndex = 141,
+        }, notifHolder)
+        corner(card, 7)
+        stroke(card, THEME.StrokeHover, 1)
+        local nScale = new("UIScale", { Scale = 0.9 }, card)
+
+        local bar = new("Frame", {
+            Size = UDim2.new(0, 3, 1, 0),
+            BackgroundColor3 = Color3.new(1, 1, 1),
+            BorderSizePixel = 0,
+            ZIndex = 142,
+        }, card)
+        accentGrad(bar, 90)
+
+        local t1 = lbl(card, nCfg.Title or "Notification", 13, THEME.Text, FONT_BOLD)
+        t1.Position = UDim2.fromOffset(12, 8); t1.Size = UDim2.new(1, -20, 0, 18); t1.ZIndex = 142
+        local t2 = lbl(card, nCfg.Content or "", 11, THEME.SubText, FONT_REG)
+        t2.Position = UDim2.fromOffset(12, 27); t2.Size = UDim2.new(1, -20, 0, 24); t2.ZIndex = 142
+
+        tw(nScale, { Scale = 1 }, TW_UI)
+        task.delay(dur, function()
+            if not card.Parent then return end
+            tw(nScale, { Scale = 0.9 }, TW_FAST)
+            local t = tw(card, { BackgroundTransparency = 1, Size = UDim2.fromOffset(264, 0) }, TW_FAST)
+            if t then t.Completed:Connect(function() if card.Parent then card:Destroy() end end) else card:Destroy() end
+        end)
+    end
+
+    btnBell.MouseButton1Click:Connect(function()
+        Starlight:Notification({
+            Title = tostring(cfg.Name or "KeittyHub"),
+            Content = "UI is active and running smoothly.",
+            Duration = 3,
+        })
+    end)
 
     -- Content pages container
     local pagesHolder = new("Frame", {
@@ -801,6 +915,7 @@ function Starlight:CreateWindow(cfg)
     end
     bindDrag(topbar)
     bindDrag(sidebar)
+    bindDrag(dragPill)
 
     local resizeGrip = new("TextButton", {
         Name = "ResizeHandle",
@@ -898,10 +1013,9 @@ function Starlight:CreateWindow(cfg)
         local maxW = 178
         for _, item in ipairs(boundKeybinds) do
             if item.hudLbl then
-                local hasK = (item.key ~= "None" and item.key ~= "")
-                if item.state or hasK then
+                if item.state then
                     item.hudLbl.Text = string.format("[%s] %s (%s)", item.key, item.name, item.mode)
-                    item.hudLbl.TextColor3 = item.state and THEME.AccentSolid or THEME.SubText
+                    item.hudLbl.TextColor3 = THEME.AccentSolid
                     item.hudLbl.Visible = true
                     cnt += 1
                     maxW = math.max(maxW, #item.hudLbl.Text * 7 + 22)
@@ -949,13 +1063,17 @@ function Starlight:CreateWindow(cfg)
                 end
                 activeKeyPicker = nil
                 return
+            elseif isPointerDown(inp) then
+                activeKeyPicker(nil)
+                activeKeyPicker = nil
+                return
             end
         end
-        if gp or getEnv()._ALSL_PickingMenuKey then return end
+        if UserInputService:GetFocusedTextBox() ~= nil or getEnv()._ALSL_PickingMenuKey then return end
         local kn = inpToKeyName(inp)
         if kn then
             local kb = Starlight.WindowKeybind
-            if type(kb) == "string" and kb ~= "" and kn == kb then
+            if type(kb) == "string" and kb ~= "" and kn == kb and not gp then
                 setMin(not Starlight.Minimized)
             end
             local changed = false
@@ -963,10 +1081,12 @@ function Starlight:CreateWindow(cfg)
                 if item.key == kn and not item.isMenuKey then
                     if item.mode == "Toggle" then
                         item.state = not item.state
+                        if item.syncVisual then item.syncVisual() end
                         if item.onTrigger then item.onTrigger(item.state, kn) end
                         changed = true
                     elseif item.mode == "Hold" and not item.state then
                         item.state = true
+                        if item.syncVisual then item.syncVisual() end
                         if item.onTrigger then item.onTrigger(true, kn) end
                         changed = true
                     end
@@ -984,6 +1104,7 @@ function Starlight:CreateWindow(cfg)
         for _, item in ipairs(boundKeybinds) do
             if item.mode == "Hold" and item.key == kn and item.state then
                 item.state = false
+                if item.syncVisual then item.syncVisual() end
                 if item.onTrigger then item.onTrigger(false, kn) end
                 changed = true
             end
@@ -1029,24 +1150,71 @@ function Starlight:CreateWindow(cfg)
         end
     end
 
+    local allSearchRows = {}
+    local searchOpen = false
+    local function applySearchFilter(query)
+        local q = string.lower((query or ""):gsub("^%s+", ""):gsub("%s+$", ""))
+        for _, item in ipairs(allSearchRows) do
+            if item.row and item.row.Parent then
+                if q == "" then
+                    if not (item.isTouchHidden) then item.row.Visible = true end
+                else
+                    local match = string.find(string.lower(item.label), q, 1, true) ~= nil
+                    item.row.Visible = match and (not item.isTouchHidden)
+                end
+            end
+        end
+    end
+    searchBox:GetPropertyChangedSignal("Text"):Connect(function()
+        applySearchFilter(searchBox.Text)
+    end)
+    btnSearch.MouseButton1Click:Connect(function()
+        searchOpen = not searchOpen
+        if searchOpen then
+            searchWrap.Visible = true
+            local targetW = (getViewport().X < 680) and 105 or 155
+            tw(searchWrap, { Size = UDim2.fromOffset(targetW, 24) }, TW_UI)
+            subLbl.Visible = false
+            searchBox:CaptureFocus()
+        else
+            searchBox.Text = ""
+            applySearchFilter("")
+            local t = tw(searchWrap, { Size = UDim2.fromOffset(0, 24) }, TW_FAST)
+            subLbl.Visible = true
+            if t then t.Completed:Connect(function() if not searchOpen and searchWrap.Parent then searchWrap.Visible = false end end) else searchWrap.Visible = false end
+        end
+    end)
+
+    local function makeRowBase(parentContainer, orderNum, h, autoY, searchLabel, isTouchHidden)
+        local r = new("Frame", {
+            BackgroundColor3 = THEME.ElemHover,
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            Size = UDim2.new(1, 0, 0, h or 30),
+            AutomaticSize = autoY and Enum.AutomaticSize.Y or Enum.AutomaticSize.None,
+            LayoutOrder = orderNum,
+        }, parentContainer)
+        corner(r, 5)
+        r.MouseEnter:Connect(function() tw(r, { BackgroundTransparency = 0.65 }, TW_FAST) end)
+        r.MouseLeave:Connect(function() tw(r, { BackgroundTransparency = 1 }, TW_FAST) end)
+        if searchLabel and searchLabel ~= "" then
+            allSearchRows[#allSearchRows + 1] = { row = r, label = searchLabel, isTouchHidden = isTouchHidden }
+        end
+        return r
+    end
+
     -- Element builder factory shared by Groupbox & Tabbox
     local function attachElements(parentContainer, nextOrderFn)
         local Container = {}
 
-        local function makeRow(h, autoY)
-            local r = new("Frame", {
-                BackgroundTransparency = 1,
-                Size = UDim2.new(1, 0, 0, h or 30),
-                AutomaticSize = autoY and Enum.AutomaticSize.Y or Enum.AutomaticSize.None,
-                LayoutOrder = nextOrderFn(),
-            }, parentContainer)
-            return r
+        local function makeRow(h, autoY, searchLabel, isTouchHidden)
+            return makeRowBase(parentContainer, nextOrderFn(), h, autoY, searchLabel, isTouchHidden)
         end
 
         function Container:CreateButton(ec, eidx)
             ec = ec or {}
             local styleMode = tonumber(ec.Style) or 2
-            local r = makeRow(34)
+            local r = makeRow(34, false, ec.Name)
             r.Name = "BTN_" .. tostring(eidx or ec.Name)
             local bd = new("Frame", {
                 Size = UDim2.fromScale(1, 1),
@@ -1092,7 +1260,7 @@ function Starlight:CreateWindow(cfg)
             ec = ec or {}
             local styleMode = tonumber(ec.Style) or 2
             local val = not not ec.CurrentValue
-            local r = makeRow(30)
+            local r = makeRow(30, false, ec.Name)
             r.Name = "TOGGLE_" .. tostring(eidx or ec.Name)
             local ico = ec.IconChar or ((styleMode == 1) and "⬡" or "≡")
             local il = lbl(r, ico, 13, THEME.SubText, FONT_MED, Enum.TextXAlignment.Center)
@@ -1104,7 +1272,7 @@ function Starlight:CreateWindow(cfg)
 
             local setVisual
             if styleMode == 1 then
-                -- Checkbox style
+                -- Checkbox style with checkmark
                 local box = new("Frame", {
                     AnchorPoint = Vector2.new(1, 0.5),
                     Position = UDim2.new(1, -4, 0.5, 0),
@@ -1117,9 +1285,24 @@ function Starlight:CreateWindow(cfg)
                 local bStroke = stroke(box, Color3.new(1, 1, 1), 1.5)
                 accentGrad(box, 45)
                 accentGrad(bStroke, 45)
+                local chkMark = new("TextLabel", {
+                    BackgroundTransparency = 1,
+                    Size = UDim2.fromScale(1, 1),
+                    Text = "✓",
+                    Font = FONT_BOLD,
+                    TextSize = 13,
+                    TextColor3 = Color3.new(1, 1, 1),
+                    TextTransparency = 1,
+                }, box)
+                local boxScale = new("UIScale", { Scale = 1 }, box)
                 setVisual = function(instant)
                     local info = instant and TweenInfo.new(0) or TW_UI
                     tw(box, { BackgroundTransparency = val and 0 or 1 }, info)
+                    tw(chkMark, { TextTransparency = val and 0 or 1 }, info)
+                    if not instant and val then
+                        boxScale.Scale = 0.82
+                        tw(boxScale, { Scale = 1 }, TW_UI)
+                    end
                 end
             else
                 -- Switch style
@@ -1186,7 +1369,7 @@ function Starlight:CreateWindow(cfg)
             local mn, mx, inc = tonumber(rg[1]) or 0, tonumber(rg[2]) or 100, tonumber(ec.Increment) or 1
             local val = math.clamp(tonumber(ec.CurrentValue) or mn, mn, mx)
             local suffix = tostring(ec.Suffix or "")
-            local r = makeRow(42)
+            local r = makeRow(42, false, ec.Name)
             r.Name = "SLIDER_" .. tostring(eidx or ec.Name)
 
             local il = lbl(r, ec.IconChar or "📶", 12, THEME.SubText, FONT_MED, Enum.TextXAlignment.Center)
@@ -1194,13 +1377,27 @@ function Starlight:CreateWindow(cfg)
             local hl = lbl(r, ec.Name or "Slider", 13, THEME.Text, FONT_MED)
             hl.Position = UDim2.fromOffset(26, 0); hl.Size = UDim2.new(1, -120, 0, 22)
 
-            local maxLbl = lbl(r, suffix .. "/" .. tostring(mx), 12, THEME.DimText, FONT_REG, Enum.TextXAlignment.Right)
-            maxLbl.AnchorPoint = Vector2.new(1, 0); maxLbl.Position = UDim2.new(1, -4, 0, 2); maxLbl.Size = UDim2.fromOffset(48, 18)
+            local valWrap = new("Frame", {
+                BackgroundTransparency = 1,
+                AnchorPoint = Vector2.new(1, 0),
+                Position = UDim2.new(1, -4, 0, 2),
+                Size = UDim2.fromOffset(0, 18),
+                AutomaticSize = Enum.AutomaticSize.X,
+            }, r)
+            new("UIListLayout", {
+                FillDirection = Enum.FillDirection.Horizontal,
+                HorizontalAlignment = Enum.HorizontalAlignment.Right,
+                VerticalAlignment = Enum.VerticalAlignment.Center,
+                SortOrder = Enum.SortOrder.LayoutOrder,
+                Padding = UDim.new(0, 2),
+            }, valWrap)
             local valBox = new("TextBox", {
                 BackgroundTransparency = 1, Text = tostring(val), Font = FONT_BOLD, TextSize = 12,
                 TextColor3 = THEME.Text, ClearTextOnFocus = false, TextXAlignment = Enum.TextXAlignment.Right,
-                AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -50, 0, 2), Size = UDim2.fromOffset(50, 18),
-            }, r)
+                Size = UDim2.fromOffset(0, 18), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 1,
+            }, valWrap)
+            local maxLbl = lbl(valWrap, suffix .. "/" .. tostring(mx), 12, THEME.DimText, FONT_REG, Enum.TextXAlignment.Left)
+            maxLbl.Size = UDim2.fromOffset(0, 18); maxLbl.AutomaticSize = Enum.AutomaticSize.X; maxLbl.LayoutOrder = 2
 
             local trackBg = new("Frame", {
                 BackgroundColor3 = Color3.fromRGB(35, 37, 45),
@@ -1268,7 +1465,7 @@ function Starlight:CreateWindow(cfg)
 
         function Container:CreateInput(ec, eidx)
             ec = ec or {}
-            local r = makeRow(34)
+            local r = makeRow(34, false, ec.Name)
             r.Name = "INPUT_" .. tostring(eidx or ec.Name)
             local il = lbl(r, ec.IconChar or "⌨", 12, THEME.SubText, FONT_MED, Enum.TextXAlignment.Center)
             il.Position = UDim2.fromOffset(2, 0); il.Size = UDim2.fromOffset(20, 34)
@@ -1324,7 +1521,7 @@ function Starlight:CreateWindow(cfg)
 
         function Container:CreateLabel(ec, eidx)
             ec = ec or {}
-            local r = makeRow(28)
+            local r = makeRow(28, false, ec.Name)
             r.Name = "LBL_" .. tostring(eidx or ec.Name)
             local il = lbl(r, ec.IconChar or "◈", 12, THEME.SubText, FONT_MED, Enum.TextXAlignment.Center)
             il.Position = UDim2.fromOffset(2, 0); il.Size = UDim2.fromOffset(20, 28)
@@ -1349,10 +1546,19 @@ function Starlight:CreateWindow(cfg)
                     AnchorPoint = Vector2.new(1, 0.5),
                     Position = UDim2.new(1, -4, 0.5, 0),
                     Size = UDim2.fromOffset(22, 22),
-                    BackgroundColor3 = Color3.fromRGB(70, 74, 84),
+                    BackgroundColor3 = Color3.fromRGB(115, 120, 132),
                     BorderSizePixel = 0,
+                    ClipsDescendants = true,
                 }, r)
                 corner(holder, 5)
+                if hasAlpha then
+                    local c1 = Color3.fromRGB(190, 194, 204)
+                    local c2 = Color3.fromRGB(125, 130, 140)
+                    new("Frame", { Size = UDim2.fromScale(0.5, 0.5), Position = UDim2.fromScale(0, 0), BackgroundColor3 = c1, BorderSizePixel = 0 }, holder)
+                    new("Frame", { Size = UDim2.fromScale(0.5, 0.5), Position = UDim2.fromScale(0.5, 0), BackgroundColor3 = c2, BorderSizePixel = 0 }, holder)
+                    new("Frame", { Size = UDim2.fromScale(0.5, 0.5), Position = UDim2.fromScale(0, 0.5), BackgroundColor3 = c2, BorderSizePixel = 0 }, holder)
+                    new("Frame", { Size = UDim2.fromScale(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = c1, BorderSizePixel = 0 }, holder)
+                end
                 local sw = new("TextButton", {
                     Name = "SWATCH_" .. tostring(cpIdx or "CP"),
                     Text = "", AutoButtonColor = false,
@@ -1360,6 +1566,7 @@ function Starlight:CreateWindow(cfg)
                     BackgroundColor3 = col,
                     BackgroundTransparency = hasAlpha and alp or 0,
                     BorderSizePixel = 0,
+                    ZIndex = 2,
                 }, holder)
                 corner(sw, 5)
                 stroke(holder, THEME.StrokeHover, 1)
@@ -1487,16 +1694,18 @@ function Starlight:CreateWindow(cfg)
             local keyName = tostring(ec.CurrentKeybind or ec.CurrentValue or "None")
             if keyName == "" then keyName = "None" end
             local modeName = tostring(ec.Mode or "Toggle")
-            local r = makeRow(30)
+            local hideMob = (isTouch and ec.HideOnMobile ~= false)
+            local r = makeRow(30, false, ec.Name, hideMob)
             r.Name = "KEYBIND_" .. tostring(eidx or ec.Name)
-            if isTouch and ec.HideOnMobile ~= false then
+            if hideMob then
                 r.Visible = false
             end
 
             local il = lbl(r, ec.IconChar or "⌨", 12, THEME.SubText, FONT_MED, Enum.TextXAlignment.Center)
             il.Position = UDim2.fromOffset(2, 0); il.Size = UDim2.fromOffset(20, 30)
             local hl = lbl(r, ec.Name or "Keybind", 13, THEME.Text, FONT_MED)
-            hl.Position = UDim2.fromOffset(26, 0); hl.Size = UDim2.new(1, -138, 1, 0)
+            hl.Position = UDim2.fromOffset(26, 0)
+            hl.Size = UDim2.new(1, ec.IsMenuKey and -104 or -134, 1, 0)
 
             local modeBtn = nil
             if not ec.IsMenuKey then
@@ -1546,10 +1755,17 @@ function Starlight:CreateWindow(cfg)
                 state = (modeName == "Always"),
                 isMenuKey = not not ec.IsMenuKey,
                 hudLbl = hudLbl,
+                syncVisual = function()
+                    -- Visual indicator on keybind pill
+                end,
                 onTrigger = function(st, k)
                     if ec.Callback then ec.Callback(st, k) end
                 end,
             }
+            entry.syncVisual = function()
+                tw(pStroke, { Color = entry.state and THEME.AccentSolid or THEME.Stroke }, TW_FAST)
+            end
+            entry.syncVisual()
             boundKeybinds[#boundKeybinds + 1] = entry
             refreshKeybindMenu()
 
@@ -1558,15 +1774,26 @@ function Starlight:CreateWindow(cfg)
                 modeBtn.MouseButton1Click:Connect(function()
                     local idxM = table.find(modes, entry.mode) or 1
                     entry.mode = modes[(idxM % #modes) + 1]
+                    ec.Mode = entry.mode
                     modeBtn.Text = entry.mode:sub(1, 1)
-                    entry.state = (entry.mode == "Always")
-                    if ec.Callback and entry.mode == "Always" then ec.Callback(true, entry.key) end
+                    local nextState = (entry.mode == "Always")
+                    if entry.state ~= nextState then
+                        entry.state = nextState
+                        entry.syncVisual()
+                        if ec.Callback then ec.Callback(entry.state, entry.key) end
+                    end
                     refreshKeybindMenu()
                 end)
             end
 
             local function setKey(newK, fire)
-                newK = tostring(newK or "None")
+                if newK == nil then
+                    pill.Text = entry.key
+                    tw(pStroke, { Color = THEME.Stroke }, TW_FAST)
+                    tw(pill, { BackgroundColor3 = THEME.Elem }, TW_FAST)
+                    return
+                end
+                newK = tostring(newK)
                 if newK == "" then newK = "None" end
                 entry.key = newK
                 ec.CurrentKeybind = newK
@@ -1605,7 +1832,7 @@ function Starlight:CreateWindow(cfg)
 
         function Container:CreateParagraph(ec, eidx)
             ec = ec or {}
-            local r = makeRow(0, true)
+            local r = makeRow(0, true, ec.Name)
             r.Name = "PARA_" .. tostring(eidx or ec.Name)
             new("UIPadding", { PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4) }, r)
             local il = lbl(r, ec.IconChar or "💬", 12, THEME.SubText, FONT_MED, Enum.TextXAlignment.Center)
@@ -1925,12 +2152,31 @@ function Starlight:CreateWindow(cfg)
         local wSub = lbl(wCard, LP.Name .. " - " .. tostring(execName) .. " - " .. tostring(hCfg.GameName or "Roblox"), 12, THEME.SubText, FONT_REG)
         wSub.Position = UDim2.fromOffset(14, 30); wSub.Size = UDim2.new(1, -24, 0, 18)
 
-        -- 2-column grid container
+        -- 2-column (or 1-column on narrow mobile) grid container
         local grid = new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, -4, 0, 286), LayoutOrder = 2 }, col1)
-        local leftCol = new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(0.54, -4, 1, 0) }, grid)
+        local leftCol = new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(0.54, -4, 0, 284) }, grid)
         new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, leftCol)
-        local rightCol = new("Frame", { BackgroundTransparency = 1, Position = UDim2.new(0.54, 4, 0, 0), Size = UDim2.new(0.46, -4, 1, 0) }, grid)
+        local rightCol = new("Frame", { BackgroundTransparency = 1, Position = UDim2.new(0.54, 4, 0, 0), Size = UDim2.new(0.46, -4, 0, 284) }, grid)
         new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, rightCol)
+
+        local function syncHomeLayout()
+            local w = col1.AbsoluteSize.X
+            if w > 0 and w < 390 then
+                leftCol.Size = UDim2.new(1, 0, 0, 284)
+                leftCol.Position = UDim2.fromOffset(0, 0)
+                rightCol.Size = UDim2.new(1, 0, 0, 284)
+                rightCol.Position = UDim2.fromOffset(0, 292)
+                grid.Size = UDim2.new(1, -4, 0, 580)
+            else
+                leftCol.Size = UDim2.new(0.54, -4, 0, 284)
+                leftCol.Position = UDim2.fromOffset(0, 0)
+                rightCol.Size = UDim2.new(0.46, -4, 0, 284)
+                rightCol.Position = UDim2.new(0.54, 4, 0, 0)
+                grid.Size = UDim2.new(1, -4, 0, 286)
+            end
+        end
+        col1:GetPropertyChangedSignal("AbsoluteSize"):Connect(syncHomeLayout)
+        task.defer(syncHomeLayout)
 
         local function makeGlowCard(parentCol, h, glowCol, order)
             local card = new("Frame", { BackgroundColor3 = Color3.fromRGB(14, 15, 18), BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, h), LayoutOrder = order, ClipsDescendants = true }, parentCol)
