@@ -1004,6 +1004,24 @@ function Starlight:CreateWindow(cfg)
         activeEnd = nil
     end)
 
+    local kbEmptyLbl = lbl(kbList, "None", 11, THEME.DimText, FONT_REG)
+    kbEmptyLbl.Size = UDim2.new(1, 0, 0, 16)
+    kbEmptyLbl.Visible = false
+    kbEmptyLbl.ZIndex = 67
+
+    local function isKeyStillDown(kn)
+        if kn == "MB2" then
+            return UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
+        elseif kn == "MB3" then
+            return UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton3)
+        end
+        local kc = Enum.KeyCode[kn]
+        if kc then
+            return UserInputService:IsKeyDown(kc)
+        end
+        return false
+    end
+
     local function refreshKeybindMenu()
         if not kbShow or isTouch then
             kbHud.Visible = false
@@ -1013,9 +1031,15 @@ function Starlight:CreateWindow(cfg)
         local maxW = 178
         for _, item in ipairs(boundKeybinds) do
             if item.hudLbl then
-                if item.state then
-                    item.hudLbl.Text = string.format("[%s] %s (%s)", item.key, item.name, item.mode)
-                    item.hudLbl.TextColor3 = THEME.AccentSolid
+                local hasK = (item.key ~= "None" and item.key ~= "")
+                if item.state or item.isMenuKey or hasK then
+                    if item.isMenuKey then
+                        item.hudLbl.Text = string.format("[%s] %s", item.key, item.name)
+                        item.hudLbl.TextColor3 = THEME.SubText
+                    else
+                        item.hudLbl.Text = string.format("[%s] %s (%s)", item.key, item.name, item.mode)
+                        item.hudLbl.TextColor3 = item.state and THEME.AccentSolid or THEME.DimText
+                    end
                     item.hudLbl.Visible = true
                     cnt += 1
                     maxW = math.max(maxW, #item.hudLbl.Text * 7 + 22)
@@ -1024,8 +1048,37 @@ function Starlight:CreateWindow(cfg)
                 end
             end
         end
-        kbHud.Visible = (cnt > 0)
+        kbEmptyLbl.Visible = (cnt == 0)
+        kbHud.Visible = true
         kbHud.Size = UDim2.fromOffset(maxW, 32 + math.max(1, cnt) * 18)
+    end
+
+    local holdPollRunning = false
+    local function ensureHoldPoll()
+        if holdPollRunning then return end
+        holdPollRunning = true
+        task.spawn(function()
+            while _alive and gui.Parent do
+                local anyHold = false
+                local changed = false
+                for _, item in ipairs(boundKeybinds) do
+                    if item.mode == "Hold" and item.state then
+                        if not isKeyStillDown(item.key) then
+                            item.state = false
+                            if item.syncVisual then item.syncVisual() end
+                            if item.onTrigger then item.onTrigger(false, item.key) end
+                            changed = true
+                        else
+                            anyHold = true
+                        end
+                    end
+                end
+                if changed then refreshKeybindMenu() end
+                if not anyHold then break end
+                task.wait(0.04)
+            end
+            holdPollRunning = false
+        end)
     end
 
     local function inpToKeyName(inp)
@@ -1088,6 +1141,7 @@ function Starlight:CreateWindow(cfg)
                         item.state = true
                         if item.syncVisual then item.syncVisual() end
                         if item.onTrigger then item.onTrigger(true, kn) end
+                        ensureHoldPoll()
                         changed = true
                     end
                 end
@@ -1337,6 +1391,7 @@ function Starlight:CreateWindow(cfg)
             end
             setVisual(true)
 
+            local onToggleSyncs = {}
             local hit = new("TextButton", { Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, r)
             local function setVal(v, fire)
                 v = not not v
@@ -1344,11 +1399,18 @@ function Starlight:CreateWindow(cfg)
                 val = v
                 ec.CurrentValue = v
                 setVisual(false)
+                for _, fn in ipairs(onToggleSyncs) do fn(v) end
                 if fire and ec.Callback then ec.Callback(v) end
             end
             hit.MouseButton1Click:Connect(function() setVal(not val, true) end)
 
             local o = { Instance = r, Values = ec }
+            function o:_onStateChanged(fn)
+                onToggleSyncs[#onToggleSyncs + 1] = fn
+            end
+            function o:GetValue()
+                return val
+            end
             function o:Set(n)
                 if type(n) ~= "table" then return end
                 if n.Name ~= nil then ec.Name = n.Name; hl.Text = tostring(n.Name) end
@@ -1740,28 +1802,40 @@ function Starlight:CreateWindow(cfg)
             corner(pill, 5)
             local pStroke = stroke(pill, THEME.Stroke, 1)
 
-            local hudLbl = nil
-            if not ec.IsMenuKey then
-                hudLbl = lbl(kbList, "", 11, THEME.SubText, FONT_MED)
-                hudLbl.Size = UDim2.new(1, 0, 0, 16)
-                hudLbl.Visible = false
-                hudLbl.ZIndex = 67
-            end
+            local hudLbl = lbl(kbList, "", 11, THEME.SubText, FONT_MED)
+            hudLbl.Size = UDim2.new(1, 0, 0, 16)
+            hudLbl.Visible = false
+            hudLbl.ZIndex = 67
 
-            local entry = {
+            local linkedToggle = ec.LinkedToggle
+            local entry
+            entry = {
                 name = tostring(ec.Name or "Keybind"),
                 key = keyName,
                 mode = modeName,
                 state = (modeName == "Always"),
                 isMenuKey = not not ec.IsMenuKey,
                 hudLbl = hudLbl,
-                syncVisual = function()
-                    -- Visual indicator on keybind pill
-                end,
+                syncVisual = function() end,
                 onTrigger = function(st, k)
+                    if linkedToggle and linkedToggle.Set then
+                        linkedToggle:Set({ CurrentValue = st })
+                        if linkedToggle.Values and linkedToggle.Values.Callback then
+                            linkedToggle.Values.Callback(st)
+                        end
+                    end
                     if ec.Callback then ec.Callback(st, k) end
                 end,
             }
+            if linkedToggle and linkedToggle._onStateChanged then
+                linkedToggle._onStateChanged(function(v)
+                    if entry.state ~= v then
+                        entry.state = v
+                        entry.syncVisual()
+                        refreshKeybindMenu()
+                    end
+                end)
+            end
             entry.syncVisual = function()
                 tw(pStroke, { Color = entry.state and THEME.AccentSolid or THEME.Stroke }, TW_FAST)
             end
@@ -1780,7 +1854,7 @@ function Starlight:CreateWindow(cfg)
                     if entry.state ~= nextState then
                         entry.state = nextState
                         entry.syncVisual()
-                        if ec.Callback then ec.Callback(entry.state, entry.key) end
+                        entry.onTrigger(entry.state, entry.key)
                     end
                     refreshKeybindMenu()
                 end)
