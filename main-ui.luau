@@ -68,6 +68,23 @@ local function stroke(parent, col, th)
     }, parent)
 end
 
+local function addShadow(parent, zIdx, trans)
+    local sh = new("ImageLabel", {
+        Name = "UIShadow",
+        BackgroundTransparency = 1,
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.fromScale(0.5, 0.5),
+        Size = UDim2.new(1, 34, 1, 34),
+        Image = "rbxassetid://6015897843",
+        ImageColor3 = Color3.new(0, 0, 0),
+        ImageTransparency = trans or 0.4,
+        ScaleType = Enum.ScaleType.Slice,
+        SliceCenter = Rect.new(49, 49, 450, 450),
+        ZIndex = zIdx or 0,
+    }, parent)
+    return sh
+end
+
 local function accentGrad(parent, rot)
     return new("UIGradient", {
         Color = THEME.AccentSeq,
@@ -181,17 +198,47 @@ function Starlight:CreateWindow(cfg)
         baseH = cfg.DefaultSize.Y.Offset
     end
 
+    -- Outer shadow wrapper + MainWindow
+    local mainWrap = new("Frame", {
+        Name = "MainWrap",
+        BackgroundTransparency = 1,
+        Size = UDim2.fromOffset(baseW, baseH),
+    }, gui)
+    local mainShadow = addShadow(mainWrap, 1, 0.38)
+    local mainScale = new("UIScale", { Scale = 0.94 }, mainWrap)
+
     local main = new("Frame", {
         Name = "MainWindow",
-        Size = UDim2.fromOffset(baseW, baseH),
+        Size = UDim2.fromScale(1, 1),
         BackgroundColor3 = THEME.Bg,
         BorderSizePixel = 0,
         ClipsDescendants = true,
-    }, gui)
+        ZIndex = 2,
+    }, mainWrap)
     corner(main, 8)
     stroke(main, THEME.Stroke, 1)
-    local mainScale = new("UIScale", { Scale = 1 }, main)
-    Starlight.Window = { Instance = main }
+    Starlight.Window = { Instance = mainWrap }
+
+    -- Lightweight fade veil inside MainWindow (avoids heavy CanvasGroup on mobile)
+    local fadeVeil = new("Frame", {
+        Name = "FadeVeil",
+        BackgroundColor3 = THEME.Bg,
+        BackgroundTransparency = 0,
+        BorderSizePixel = 0,
+        Size = UDim2.fromScale(1, 1),
+        ZIndex = 90,
+        Visible = true,
+    }, main)
+    corner(fadeVeil, 8)
+    task.defer(function()
+        tw(mainScale, { Scale = 1 }, TW_WIN)
+        local t = tw(fadeVeil, { BackgroundTransparency = 1 }, TW_WIN)
+        if t then
+            t.Completed:Connect(function()
+                if not Starlight.Minimized and fadeVeil.Parent then fadeVeil.Visible = false end
+            end)
+        end
+    end)
 
     local popupOverlay = new("Frame", {
         Name = "PopupOverlay",
@@ -232,7 +279,7 @@ function Starlight:CreateWindow(cfg)
         Size = UDim2.fromOffset(24, 44),
     }, brand)
     accentGrad(brandIcon, 45)
-    local brandTitle = lbl(brand, cfg.Name or "Starlight", 15, THEME.Text, FONT_BOLD)
+    local brandTitle = lbl(brand, cfg.Name or "KeittyHub", 15, THEME.Text, FONT_BOLD)
     brandTitle.Position = UDim2.fromOffset(38, 0)
     brandTitle.Size = UDim2.new(1, -44, 1, 0)
 
@@ -306,24 +353,32 @@ function Starlight:CreateWindow(cfg)
     subLbl.Position = UDim2.fromOffset(14, 0)
     subLbl.Size = UDim2.new(1, -110, 1, 0)
 
-    local function makeDotBtn(col, xOff)
+    local function makeCtrlBtn(sym, xOff, hoverBg)
         local b = new("TextButton", {
-            Text = "",
+            Text = sym,
+            Font = FONT_BOLD,
+            TextSize = 14,
+            TextColor3 = THEME.SubText,
             AutoButtonColor = false,
             AnchorPoint = Vector2.new(1, 0.5),
             Position = UDim2.new(1, xOff, 0.5, 0),
-            Size = UDim2.fromOffset(13, 13),
-            BackgroundColor3 = col,
+            Size = UDim2.fromOffset(22, 22),
+            BackgroundColor3 = THEME.Elem,
+            BackgroundTransparency = 1,
             BorderSizePixel = 0,
         }, topbar)
-        corner(b, 7)
-        b.MouseEnter:Connect(function() tw(b, { Size = UDim2.fromOffset(15, 15) }, TW_FAST) end)
-        b.MouseLeave:Connect(function() tw(b, { Size = UDim2.fromOffset(13, 13) }, TW_FAST) end)
+        corner(b, 6)
+        b.MouseEnter:Connect(function()
+            tw(b, { BackgroundTransparency = 0, BackgroundColor3 = hoverBg or THEME.ElemHover, TextColor3 = THEME.Text }, TW_FAST)
+        end)
+        b.MouseLeave:Connect(function()
+            tw(b, { BackgroundTransparency = 1, TextColor3 = THEME.SubText }, TW_FAST)
+        end)
         return b
     end
-    local btnClose = makeDotBtn(Color3.fromRGB(65, 68, 78), -14)
-    local btnMax = makeDotBtn(Color3.fromRGB(52, 55, 64), -34)
-    local btnMin = makeDotBtn(Color3.fromRGB(45, 48, 56), -54)
+    local btnClose = makeCtrlBtn("×", -10, Color3.fromRGB(185, 55, 65))
+    local btnMax = makeCtrlBtn("□", -36, THEME.ElemHover)
+    local btnMin = makeCtrlBtn("–", -62, THEME.ElemHover)
 
     -- Content pages container
     local pagesHolder = new("Frame", {
@@ -350,6 +405,7 @@ function Starlight:CreateWindow(cfg)
     corner(mobileBtn, 22)
     local mobStroke = stroke(mobileBtn, Color3.new(1, 1, 1), 1.5)
     accentGrad(mobStroke, 45)
+    addShadow(mobileBtn, 69, 0.45)
 
     -- Unified pointer dispatcher (zero RenderStepped loops)
     local activeMove, activeEnd = nil, nil
@@ -369,34 +425,34 @@ function Starlight:CreateWindow(cfg)
         end
     end))
 
-    -- Responsive viewport fit & resize
+    -- Responsive viewport fit & resize (targets mainWrap)
     local savedSize = UDim2.fromOffset(baseW, baseH)
     local savedPos = UDim2.new()
     local function fitViewport(center)
         local vp = getViewport()
         local iy = getInsetY()
         if Starlight.Maximized then
-            main.Size = UDim2.new(1, -4, 1, -(iy + 4))
-            main.Position = UDim2.fromOffset(2, iy + 2)
+            mainWrap.Size = UDim2.new(1, -4, 1, -(iy + 4))
+            mainWrap.Position = UDim2.fromOffset(2, iy + 2)
             return
         end
         local maxW = math.max(320, vp.X - 20)
         local maxH = math.max(240, vp.Y - iy - 24)
-        local curW = (main.Size.X.Offset > 0) and main.Size.X.Offset or baseW
-        local curH = (main.Size.Y.Offset > 0) and main.Size.Y.Offset or baseH
+        local curW = (mainWrap.Size.X.Offset > 0) and mainWrap.Size.X.Offset or baseW
+        local curH = (mainWrap.Size.Y.Offset > 0) and mainWrap.Size.Y.Offset or baseH
         local nw = math.min(curW, maxW)
         local nh = math.min(curH, maxH)
-        main.Size = UDim2.fromOffset(nw, nh)
-        savedSize = main.Size
+        mainWrap.Size = UDim2.fromOffset(nw, nh)
+        savedSize = mainWrap.Size
         if center then
-            main.Position = UDim2.fromOffset(math.floor((vp.X - nw) * 0.5), math.floor(iy + (vp.Y - iy - nh) * 0.5))
+            mainWrap.Position = UDim2.fromOffset(math.floor((vp.X - nw) * 0.5), math.floor(iy + (vp.Y - iy - nh) * 0.5))
         else
-            main.Position = UDim2.fromOffset(
-                math.clamp(main.Position.X.Offset, 2, math.max(2, vp.X - nw - 2)),
-                math.clamp(main.Position.Y.Offset, iy + 2, math.max(iy + 2, vp.Y - nh - 2))
+            mainWrap.Position = UDim2.fromOffset(
+                math.clamp(mainWrap.Position.X.Offset, 2, math.max(2, vp.X - nw - 2)),
+                math.clamp(mainWrap.Position.Y.Offset, iy + 2, math.max(iy + 2, vp.Y - nh - 2))
             )
         end
-        savedPos = main.Position
+        savedPos = mainWrap.Position
     end
     fitViewport(true)
 
@@ -423,6 +479,7 @@ function Starlight:CreateWindow(cfg)
     }, popupOverlay)
     corner(ddPop, 6)
     stroke(ddPop, THEME.StrokeHover, 1)
+    addShadow(ddPop, 119, 0.45)
     local ddLay = new("UIListLayout", { Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder }, ddPop)
     new("UIPadding", { PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4), PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4) }, ddPop)
     ddLay:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
@@ -458,6 +515,7 @@ function Starlight:CreateWindow(cfg)
     }, popupOverlay)
     corner(cpPop, 8)
     stroke(cpPop, THEME.StrokeHover, 1)
+    addShadow(cpPop, 129, 0.42)
 
     local svBox = new("TextButton", {
         Text = "", AutoButtonColor = false,
@@ -592,19 +650,87 @@ function Starlight:CreateWindow(cfg)
         cpPop.Visible = true
     end
 
-    -- Minimize / Maximize / Drag / Resize
+    -- Close confirmation modal
+    local modalBg = new("Frame", {
+        Name = "CloseModalOverlay",
+        BackgroundColor3 = Color3.new(0, 0, 0),
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        Size = UDim2.fromScale(1, 1),
+        ZIndex = 95,
+        Visible = false,
+    }, main)
+    corner(modalBg, 8)
+    local modalCard = new("Frame", {
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.fromScale(0.5, 0.5),
+        Size = UDim2.fromOffset(286, 134),
+        BackgroundColor3 = THEME.Group,
+        BorderSizePixel = 0,
+        ZIndex = 96,
+    }, modalBg)
+    corner(modalCard, 8)
+    stroke(modalCard, THEME.StrokeHover, 1)
+    addShadow(modalCard, 95, 0.35)
+    local modalScale = new("UIScale", { Scale = 0.9 }, modalCard)
+    local mTitle = lbl(modalCard, "Close Interface?", 15, THEME.Text, FONT_BOLD)
+    mTitle.Position = UDim2.fromOffset(16, 14); mTitle.Size = UDim2.new(1, -32, 0, 20); mTitle.ZIndex = 97
+    local mDesc = new("TextLabel", {
+        BackgroundTransparency = 1,
+        Position = UDim2.fromOffset(16, 38),
+        Size = UDim2.new(1, -32, 0, 36),
+        TextWrapped = true,
+        Text = "Are you sure you want to close " .. tostring(cfg.Name or "KeittyHub") .. "?",
+        Font = FONT_REG,
+        TextSize = 12,
+        TextColor3 = THEME.SubText,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextYAlignment = Enum.TextYAlignment.Top,
+        ZIndex = 97,
+    }, modalCard)
+    local mCancel = new("TextButton", {
+        Text = "Cancel", Font = FONT_MED, TextSize = 12, TextColor3 = THEME.Text,
+        AutoButtonColor = false, BackgroundColor3 = THEME.Elem, BorderSizePixel = 0,
+        Position = UDim2.new(0, 16, 1, -42), Size = UDim2.new(0.5, -22, 0, 28), ZIndex = 97,
+    }, modalCard)
+    corner(mCancel, 6); stroke(mCancel, THEME.Stroke, 1)
+    local mConfirm = new("TextButton", {
+        Text = "Close", Font = FONT_BOLD, TextSize = 12, TextColor3 = THEME.Text,
+        AutoButtonColor = false, BackgroundColor3 = Color3.fromRGB(185, 55, 65), BorderSizePixel = 0,
+        Position = UDim2.new(0.5, 6, 1, -42), Size = UDim2.new(0.5, -22, 0, 28), ZIndex = 97,
+    }, modalCard)
+    corner(mConfirm, 6)
+
+    local function showCloseModal(show)
+        if show then
+            closeDd(true); cpPop.Visible = false
+            modalBg.BackgroundTransparency = 1
+            modalScale.Scale = 0.88
+            modalBg.Visible = true
+            tw(modalBg, { BackgroundTransparency = 0.45 }, TW_UI)
+            tw(modalScale, { Scale = 1 }, TW_UI)
+        else
+            tw(modalScale, { Scale = 0.9 }, TW_FAST)
+            local t = tw(modalBg, { BackgroundTransparency = 1 }, TW_FAST)
+            if t then t.Completed:Connect(function() if modalBg.Parent then modalBg.Visible = false end end) else modalBg.Visible = false end
+        end
+    end
+    mCancel.MouseButton1Click:Connect(function() showCloseModal(false) end)
+    mConfirm.MouseButton1Click:Connect(function() Starlight:Destroy() end)
+
+    -- Minimize / Maximize / Drag / Resize (fade-in / fade-out + scale)
     local function setMax(m, fromDrag)
         if m == Starlight.Maximized then return end
         Starlight.Maximized = m
         local iy = getInsetY()
         if m then
-            savedSize = main.Size
-            savedPos = main.Position
-            tw(main, { Size = UDim2.new(1, -4, 1, -(iy + 4)), Position = UDim2.fromOffset(2, iy + 2) }, TW_WIN)
+            savedSize = mainWrap.Size
+            savedPos = mainWrap.Position
+            tw(mainWrap, { Size = UDim2.new(1, -4, 1, -(iy + 4)), Position = UDim2.fromOffset(2, iy + 2) }, TW_WIN)
         else
-            tw(main, { Size = savedSize }, TW_WIN)
+            tw(mainWrap, { Size = savedSize }, TW_WIN)
             if not fromDrag then
-                tw(main, { Position = savedPos }, TW_WIN)
+                tw(mainWrap, { Position = savedPos }, TW_WIN)
             end
         end
     end
@@ -618,24 +744,36 @@ function Starlight:CreateWindow(cfg)
         closeDd(true)
         cpPop.Visible = false
         if h then
-            local t = tw(mainScale, { Scale = 0.92 }, TW_WIN)
+            fadeVeil.BackgroundTransparency = 1
+            fadeVeil.Visible = true
+            tw(fadeVeil, { BackgroundTransparency = 0 }, TW_WIN)
+            tw(mainShadow, { ImageTransparency = 1 }, TW_WIN)
+            local t = tw(mainScale, { Scale = 0.93 }, TW_WIN)
             t.Completed:Connect(function()
                 if Starlight.Minimized then
-                    main.Visible = false
+                    mainWrap.Visible = false
                     mobileBtn.Visible = true
                 end
                 busyMin = false
             end)
         else
-            main.Visible = true
+            mainWrap.Visible = true
             if not isTouch then mobileBtn.Visible = false end
-            mainScale.Scale = 0.92
+            mainScale.Scale = 0.93
+            fadeVeil.BackgroundTransparency = 0
+            fadeVeil.Visible = true
+            mainShadow.ImageTransparency = 1
+            tw(mainShadow, { ImageTransparency = 0.38 }, TW_WIN)
+            tw(fadeVeil, { BackgroundTransparency = 1 }, TW_WIN)
             local t = tw(mainScale, { Scale = 1 }, TW_WIN)
-            t.Completed:Connect(function() busyMin = false end)
+            t.Completed:Connect(function()
+                if not Starlight.Minimized and fadeVeil.Parent then fadeVeil.Visible = false end
+                busyMin = false
+            end)
         end
     end
 
-    btnClose.MouseButton1Click:Connect(function() Starlight:Destroy() end)
+    btnClose.MouseButton1Click:Connect(function() showCloseModal(true) end)
     btnMin.MouseButton1Click:Connect(function() setMin(true) end)
     btnMax.MouseButton1Click:Connect(function() setMax(not Starlight.Maximized, false) end)
 
@@ -643,11 +781,11 @@ function Starlight:CreateWindow(cfg)
         handle.InputBegan:Connect(function(inp)
             if not isPointerDown(inp) then return end
             if Starlight.Maximized then setMax(false, true) end
-            local s0, p0 = inp.Position, main.Position
+            local s0, p0 = inp.Position, mainWrap.Position
             activeMove = function(pos)
                 local d = pos - s0
-                main.Position = UDim2.new(p0.X.Scale, p0.X.Offset + d.X, p0.Y.Scale, p0.Y.Offset + d.Y)
-                savedPos = main.Position
+                mainWrap.Position = UDim2.new(p0.X.Scale, p0.X.Offset + d.X, p0.Y.Scale, p0.Y.Offset + d.Y)
+                savedPos = mainWrap.Position
             end
             activeEnd = nil
         end)
@@ -669,15 +807,15 @@ function Starlight:CreateWindow(cfg)
     }, main)
     resizeGrip.InputBegan:Connect(function(inp)
         if not isPointerDown(inp) or Starlight.Maximized then return end
-        local s0, z0 = inp.Position, main.AbsoluteSize
+        local s0, z0 = inp.Position, mainWrap.AbsoluteSize
         activeMove = function(pos)
             local vp = getViewport()
             local d = pos - s0
-            main.Size = UDim2.fromOffset(
+            mainWrap.Size = UDim2.fromOffset(
                 math.clamp(math.floor(z0.X + d.X), 340, math.max(340, vp.X - 8)),
                 math.clamp(math.floor(z0.Y + d.Y), 240, math.max(240, vp.Y - 20))
             )
-            savedSize = main.Size
+            savedSize = mainWrap.Size
         end
         activeEnd = nil
     end)
@@ -697,6 +835,20 @@ function Starlight:CreateWindow(cfg)
         end
     end)
 
+    local activeKeyPicker = nil
+    local boundKeybinds = {}
+
+    local function inpToKeyName(inp)
+        if inp.UserInputType == Enum.UserInputType.Keyboard and inp.KeyCode ~= Enum.KeyCode.Unknown then
+            return inp.KeyCode.Name
+        elseif inp.UserInputType == Enum.UserInputType.MouseButton2 then
+            return "MB2"
+        elseif inp.UserInputType == Enum.UserInputType.MouseButton3 then
+            return "MB3"
+        end
+        return nil
+    end
+
     track(UserInputService.InputBegan:Connect(function(inp, gp)
         if isPointerDown(inp) then
             local p = inp.Position
@@ -711,16 +863,35 @@ function Starlight:CreateWindow(cfg)
                 closeDd(false)
             end
         end
+        if activeKeyPicker then
+            local kn = inpToKeyName(inp)
+            if kn then
+                if kn == "Backspace" or kn == "Escape" then
+                    activeKeyPicker("None")
+                else
+                    activeKeyPicker(kn)
+                end
+                activeKeyPicker = nil
+                return
+            end
+        end
         if gp or getEnv()._ALSL_PickingMenuKey then return end
-        local kb = Starlight.WindowKeybind
-        if type(kb) == "string" and kb ~= "" then
-            local kc = Enum.KeyCode[kb]
-            if kc and inp.KeyCode == kc then setMin(not Starlight.Minimized) end
+        local kn = inpToKeyName(inp)
+        if kn then
+            local kb = Starlight.WindowKeybind
+            if type(kb) == "string" and kb ~= "" and kn == kb then
+                setMin(not Starlight.Minimized)
+            end
+            for _, item in ipairs(boundKeybinds) do
+                if item.key == kn and item.onTrigger then
+                    item.onTrigger(kn)
+                end
+            end
         end
     end))
 
     -- Tab state
-    local Window = { Instance = main }
+    local Window = { Instance = mainWrap }
     local allTabs = {}
     local activeTab = nil
 
@@ -728,7 +899,7 @@ function Starlight:CreateWindow(cfg)
         local info = instant and TweenInfo.new(0) or TW_UI
         tw(tab.btn, { BackgroundTransparency = on and 0.15 or 1 }, info)
         tw(tab.txt, { TextColor3 = on and THEME.Text or THEME.SubText }, info)
-        tw(tab.bar, { BackgroundTransparency = on and 0 or 1 }, info)
+        tw(tab.bar, { BackgroundTransparency = on and 0 or 1, Size = UDim2.fromOffset(3, on and 18 or 0) }, info)
         if tab.ic then
             tw(tab.ic, { TextColor3 = on and THEME.AccentSolid or THEME.SubText }, info)
         end
@@ -742,7 +913,13 @@ function Starlight:CreateWindow(cfg)
         for _, t in ipairs(allTabs) do
             local on = (t == tab)
             t.Active = on
-            t.page.Visible = on
+            if on then
+                t.page.Position = UDim2.fromOffset(0, 8)
+                t.page.Visible = true
+                tw(t.page, { Position = UDim2.fromOffset(0, 0) }, TW_UI)
+            else
+                t.page.Visible = false
+            end
             styleTab(t, on, false)
         end
     end
@@ -781,14 +958,18 @@ function Starlight:CreateWindow(cfg)
             local hl = lbl(bd, ico .. "  " .. tostring(ec.Name or "Button"), 13, THEME.Text, FONT_BOLD, Enum.TextXAlignment.Center)
             hl.Size = UDim2.fromScale(1, 1)
             local hit = new("TextButton", { Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, r)
+            local bScale = new("UIScale", { Scale = 1 }, bd)
             hit.MouseEnter:Connect(function()
                 if styleMode == 1 then tw(bd, { BackgroundTransparency = 0.12 }, TW_FAST)
                 else tw(bd, { BackgroundColor3 = THEME.ElemHover }, TW_FAST); tw(st, { Color = THEME.StrokeHover }, TW_FAST) end
             end)
             hit.MouseLeave:Connect(function()
+                tw(bScale, { Scale = 1 }, TW_FAST)
                 if styleMode == 1 then tw(bd, { BackgroundTransparency = 0 }, TW_FAST)
                 else tw(bd, { BackgroundColor3 = THEME.Elem }, TW_FAST); tw(st, { Color = THEME.Stroke }, TW_FAST) end
             end)
+            hit.MouseButton1Down:Connect(function() tw(bScale, { Scale = 0.97 }, TW_FAST) end)
+            hit.MouseButton1Up:Connect(function() tw(bScale, { Scale = 1 }, TW_FAST) end)
             hit.MouseButton1Click:Connect(function()
                 if ec.Callback then ec.Callback() end
             end)
@@ -1196,6 +1377,74 @@ function Starlight:CreateWindow(cfg)
             return l:AddColorPicker(ec, eidx)
         end
 
+        function Container:CreateKeybind(ec, eidx)
+            ec = ec or {}
+            local keyName = tostring(ec.CurrentKeybind or ec.CurrentValue or "None")
+            if keyName == "" then keyName = "None" end
+            local r = makeRow(30)
+            r.Name = "KEYBIND_" .. tostring(eidx or ec.Name)
+            local il = lbl(r, ec.IconChar or "⌨", 12, THEME.SubText, FONT_MED, Enum.TextXAlignment.Center)
+            il.Position = UDim2.fromOffset(2, 0); il.Size = UDim2.fromOffset(20, 30)
+            local hl = lbl(r, ec.Name or "Keybind", 13, THEME.Text, FONT_MED)
+            hl.Position = UDim2.fromOffset(26, 0); hl.Size = UDim2.new(1, -110, 1, 0)
+
+            local pill = new("TextButton", {
+                Text = keyName,
+                Font = FONT_BOLD,
+                TextSize = 11,
+                TextColor3 = THEME.Text,
+                AutoButtonColor = false,
+                AnchorPoint = Vector2.new(1, 0.5),
+                Position = UDim2.new(1, -4, 0.5, 0),
+                Size = UDim2.fromOffset(72, 22),
+                BackgroundColor3 = THEME.Elem,
+                BorderSizePixel = 0,
+            }, r)
+            corner(pill, 5)
+            local pStroke = stroke(pill, THEME.Stroke, 1)
+
+            local entry = {
+                key = keyName,
+                onTrigger = function(k)
+                    if ec.Callback then ec.Callback(k) end
+                end,
+            }
+            boundKeybinds[#boundKeybinds + 1] = entry
+
+            local function setKey(newK, fire)
+                newK = tostring(newK or "None")
+                if newK == "" then newK = "None" end
+                entry.key = newK
+                ec.CurrentKeybind = newK
+                pill.Text = newK
+                tw(pStroke, { Color = THEME.Stroke }, TW_FAST)
+                tw(pill, { BackgroundColor3 = THEME.Elem }, TW_FAST)
+                if fire and ec.ChangedCallback then ec.ChangedCallback(newK) end
+            end
+
+            pill.MouseButton1Click:Connect(function()
+                pill.Text = "..."
+                tw(pStroke, { Color = THEME.AccentSolid }, TW_FAST)
+                tw(pill, { BackgroundColor3 = THEME.ElemHover }, TW_FAST)
+                activeKeyPicker = function(picked)
+                    setKey(picked, true)
+                end
+            end)
+
+            local o = { Instance = r, Values = ec }
+            function o:Set(n)
+                if type(n) == "table" then
+                    if n.Name ~= nil then ec.Name = n.Name; hl.Text = tostring(n.Name) end
+                    if n.CurrentKeybind ~= nil or n.CurrentValue ~= nil then
+                        setKey(n.CurrentKeybind or n.CurrentValue, false)
+                    end
+                elseif type(n) == "string" then
+                    setKey(n, false)
+                end
+            end
+            return o
+        end
+
         function Container:CreateParagraph(ec, eidx)
             ec = ec or {}
             local r = makeRow(0, true)
@@ -1596,7 +1845,7 @@ function Starlight:CreateWindow(cfg)
         local startClock = os.clock()
         task.spawn(function()
             while _alive and gui.Parent do
-                if main.Visible and page.Visible then
+                if mainWrap.Visible and page.Visible then
                     tPlayers.Text = #Players:GetPlayers() .. " playing"
                     local sec = math.floor(os.clock() - startClock)
                     tTime.Text = string.format("%02d:%02d:%02d", math.floor(sec / 3600), math.floor((sec % 3600) / 60), sec % 60)
