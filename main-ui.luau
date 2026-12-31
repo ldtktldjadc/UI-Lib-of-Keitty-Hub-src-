@@ -283,20 +283,53 @@ function Starlight:CreateWindow(cfg)
     subLbl.Position = UDim2.fromOffset(34, 23)
     subLbl.Size = UDim2.new(1, -176, 0, 14)
 
-    -- Horizontal Scrollable Tab Bar (under Topbar, height 38)
+    -- 2-Tier Horizontal Navigation Bar (Row 1: Main Categories, Row 2: Sub-Tabs)
     local sidebar = new("Frame", {
         Name = "TabBar",
         Position = UDim2.fromOffset(0, 44),
-        Size = UDim2.new(1, 0, 0, 38),
+        Size = UDim2.new(1, 0, 0, 66),
         BackgroundColor3 = THEME.Sidebar,
         BorderSizePixel = 0,
     }, main)
+
+    local mainTabBar = new("Frame", {
+        Name = "MainTabBar",
+        BackgroundColor3 = THEME.Topbar,
+        BorderSizePixel = 0,
+        Position = UDim2.fromOffset(0, 0),
+        Size = UDim2.new(1, 0, 0, 32),
+    }, sidebar)
     new("Frame", {
         BackgroundColor3 = THEME.Stroke,
         BorderSizePixel = 0,
         Position = UDim2.new(0, 0, 1, -1),
         Size = UDim2.new(1, 0, 0, 1),
+    }, mainTabBar)
+    local mainTabList = new("Frame", {
+        BackgroundTransparency = 1,
+        Position = UDim2.fromOffset(6, 3),
+        Size = UDim2.new(1, -12, 1, -6),
+    }, mainTabBar)
+    new("UIListLayout", {
+        FillDirection = Enum.FillDirection.Horizontal,
+        VerticalAlignment = Enum.VerticalAlignment.Center,
+        Padding = UDim.new(0, 4),
+        SortOrder = Enum.SortOrder.LayoutOrder,
+    }, mainTabList)
+
+    local subTabBar = new("Frame", {
+        Name = "SubTabBar",
+        BackgroundColor3 = THEME.Sidebar,
+        BorderSizePixel = 0,
+        Position = UDim2.fromOffset(0, 32),
+        Size = UDim2.new(1, 0, 0, 34),
     }, sidebar)
+    new("Frame", {
+        BackgroundColor3 = THEME.Stroke,
+        BorderSizePixel = 0,
+        Position = UDim2.new(0, 0, 1, -1),
+        Size = UDim2.new(1, 0, 0, 1),
+    }, subTabBar)
 
     local navScroll = new("ScrollingFrame", {
         Name = "Navigation",
@@ -308,16 +341,16 @@ function Starlight:CreateWindow(cfg)
         ScrollBarThickness = 2,
         ScrollBarImageColor3 = THEME.StrokeHover,
         CanvasSize = UDim2.new(),
-    }, sidebar)
+    }, subTabBar)
     local navLay = new("UIListLayout", {
         FillDirection = Enum.FillDirection.Horizontal,
         VerticalAlignment = Enum.VerticalAlignment.Center,
-        Padding = UDim.new(0, 5),
+        Padding = UDim.new(0, 4),
         SortOrder = Enum.SortOrder.LayoutOrder,
     }, navScroll)
-    new("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }, navScroll)
+    new("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6) }, navScroll)
     navLay:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-        navScroll.CanvasSize = UDim2.fromOffset(navLay.AbsoluteContentSize.X + 16, 0)
+        navScroll.CanvasSize = UDim2.fromOffset(navLay.AbsoluteContentSize.X + 12, 0)
     end)
 
     -- Compact Player Footer (bottom bar, height 40)
@@ -531,12 +564,12 @@ function Starlight:CreateWindow(cfg)
         })
     end)
 
-    -- Content pages container (portrait 1-column area between TabBar and Footer)
+    -- Content pages container (below 2-tier TabBar, above Footer)
     local pagesHolder = new("Frame", {
         Name = "Elements",
         BackgroundTransparency = 1,
-        Position = UDim2.fromOffset(8, 88),
-        Size = UDim2.new(1, -16, 1, -134),
+        Position = UDim2.fromOffset(8, 116),
+        Size = UDim2.new(1, -16, 1, -162),
     }, main)
 
     -- Mobile floating pill toggle (always usable on touch, or when minimized)
@@ -2355,71 +2388,115 @@ function Starlight:CreateWindow(cfg)
         return Container
     end
 
-    -- Tabs management (Portrait Horizontal Tab Bar with Section Labels + 2-Column Support)
+    -- Tabs management (2-Tier: Top Main Categories + Second Row Sub-Tabs)
     local allTabPages = {}
-    local navOrd = 0
+    local allSections = {}
+    local activeSection = nil
+    local secOrd = 0
+
+    local function syncMainTabWidths()
+        local cnt = #allSections
+        if cnt == 0 then return end
+        local gap = 4 * (cnt - 1)
+        for _, s in ipairs(allSections) do
+            s.btn.Size = UDim2.new(1 / cnt, -math.ceil(gap / cnt), 1, 0)
+        end
+    end
+
+    local function syncSubTabWidths(secObj)
+        local list = secObj and secObj.tabs or {}
+        local cnt = #list
+        local showSub = (cnt > 1)
+        subTabBar.Visible = showSub
+        sidebar.Size = UDim2.new(1, 0, 0, showSub and 66 or 32)
+        pagesHolder.Position = UDim2.fromOffset(8, showSub and 116 or 82)
+        pagesHolder.Size = UDim2.new(1, -16, 1, showSub and -162 or -128)
+        for _, s in ipairs(allSections) do
+            for _, t in ipairs(s.tabs) do
+                t.btn.Visible = (s == secObj) and showSub
+            end
+        end
+        if showSub then
+            local availW = math.max(300, (mainWrap.AbsoluteSize.X > 0 and mainWrap.AbsoluteSize.X or baseW) - 12)
+            local perW = math.max(82, math.floor((availW - 4 * (cnt - 1)) / cnt))
+            for _, t in ipairs(list) do
+                t.btn.Size = UDim2.fromOffset(perW, 26)
+            end
+        end
+    end
+
+    local function selectSection(secObj)
+        if not secObj then return end
+        activeSection = secObj
+        for _, s in ipairs(allSections) do
+            local on = (s == secObj)
+            tw(s.btn, { BackgroundColor3 = on and THEME.ElemHover or THEME.Elem, BackgroundTransparency = on and 0 or 0.45 }, TW_FAST)
+            tw(s.txt, { TextColor3 = on and THEME.Text or THEME.SubText }, TW_FAST)
+            tw(s.stroke, { Color = on and THEME.StrokeHover or THEME.Stroke }, TW_FAST)
+        end
+        syncSubTabWidths(secObj)
+        if secObj.lastTab then
+            selectTab(secObj.lastTab)
+        elseif secObj.tabs[1] then
+            selectTab(secObj.tabs[1])
+        end
+    end
+
+    mainWrap:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+        if activeSection then syncSubTabWidths(activeSection) end
+    end)
 
     function Window:CreateTabSection(secName, showHeader)
-        if navOrd > 0 then
-            navOrd += 1
-            new("Frame", {
-                Name = "Sep_" .. tostring(secName or navOrd),
-                BackgroundColor3 = THEME.StrokeHover,
-                BackgroundTransparency = 0.35,
-                BorderSizePixel = 0,
-                Size = UDim2.fromOffset(1, 16),
-                LayoutOrder = navOrd,
-            }, navScroll)
-        end
-        if showHeader ~= false and secName and secName ~= "" then
-            navOrd += 1
-            local secTag = lbl(navScroll, string.upper(tostring(secName)), 10, THEME.DimText, FONT_BOLD, Enum.TextXAlignment.Center)
-            secTag.Name = "SecTag_" .. tostring(secName)
-            secTag.Size = UDim2.fromOffset(0, 26)
-            secTag.AutomaticSize = Enum.AutomaticSize.X
-            secTag.LayoutOrder = navOrd
-            new("UIPadding", { PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 2) }, secTag)
-        end
+        secOrd += 1
+        local dispName = tostring((secName and secName ~= "") and secName or "Home")
+        local mBtn = new("TextButton", {
+            Name = "MAIN_TAB_" .. dispName,
+            Text = "", AutoButtonColor = false,
+            Size = UDim2.new(0.2, -3, 1, 0),
+            BackgroundColor3 = THEME.Elem,
+            BackgroundTransparency = 0.45,
+            BorderSizePixel = 0,
+            LayoutOrder = secOrd,
+        }, mainTabList)
+        corner(mBtn, 5)
+        local mStroke = stroke(mBtn, THEME.Stroke, 1)
+        local mTxt = lbl(mBtn, dispName, 12, THEME.SubText, FONT_BOLD, Enum.TextXAlignment.Center)
+        mTxt.Size = UDim2.fromScale(1, 1)
 
-        local TS = { Instance = navScroll }
+        local secObj = { name = dispName, btn = mBtn, txt = mTxt, stroke = mStroke, tabs = {}, lastTab = nil }
+        allSections[#allSections + 1] = secObj
+        syncMainTabWidths()
+
+        mBtn.MouseButton1Click:Connect(function() selectSection(secObj) end)
+        mBtn.MouseEnter:Connect(function()
+            if activeSection ~= secObj then tw(mTxt, { TextColor3 = THEME.Text }, TW_FAST) end
+        end)
+        mBtn.MouseLeave:Connect(function()
+            if activeSection ~= secObj then tw(mTxt, { TextColor3 = THEME.SubText }, TW_FAST) end
+        end)
+
+        local TS = { Instance = mBtn }
+        local subOrd = 0
         function TS:CreateTab(tCfg, tIdx)
             tCfg = tCfg or {}
             local cols = tonumber(tCfg.Columns) or 2
-            navOrd += 1
+            subOrd += 1
             local btn = new("TextButton", {
                 Name = "TAB_" .. tostring(tIdx or tCfg.Name),
                 Text = "", AutoButtonColor = false,
-                Size = UDim2.fromOffset(0, 26),
-                AutomaticSize = Enum.AutomaticSize.X,
+                Size = UDim2.fromOffset(92, 26),
                 BackgroundColor3 = THEME.ElemHover,
                 BackgroundTransparency = 0.85,
                 BorderSizePixel = 0,
-                LayoutOrder = navOrd,
+                LayoutOrder = subOrd,
+                Visible = false,
             }, navScroll)
-            corner(btn, 6)
-            local inner = new("Frame", {
-                BackgroundTransparency = 1,
-                Size = UDim2.fromOffset(0, 26),
-                AutomaticSize = Enum.AutomaticSize.X,
-            }, btn)
-            new("UIListLayout", {
-                FillDirection = Enum.FillDirection.Horizontal,
-                VerticalAlignment = Enum.VerticalAlignment.Center,
-                Padding = UDim.new(0, 5),
-                SortOrder = Enum.SortOrder.LayoutOrder,
-            }, inner)
-            new("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }, inner)
+            corner(btn, 5)
+            stroke(btn, THEME.Stroke, 1)
 
-            local ic = nil
-            if tCfg.IconChar then
-                ic = lbl(inner, tCfg.IconChar, 12, THEME.SubText, FONT_MED, Enum.TextXAlignment.Center)
-                ic.Size = UDim2.fromOffset(14, 26)
-                ic.LayoutOrder = 1
-            end
-            local txt = lbl(inner, tCfg.Name or "Tab", 12, THEME.SubText, FONT_MED, Enum.TextXAlignment.Center)
-            txt.Size = UDim2.fromOffset(0, 26)
-            txt.AutomaticSize = Enum.AutomaticSize.X
-            txt.LayoutOrder = 2
+            local txt = lbl(btn, tCfg.Name or "Tab", 12, THEME.SubText, FONT_MED, Enum.TextXAlignment.Center)
+            txt.Size = UDim2.new(1, -8, 1, 0)
+            txt.Position = UDim2.fromOffset(4, 0)
 
             local bar = new("Frame", {
                 AnchorPoint = Vector2.new(0.5, 1),
@@ -2459,18 +2536,26 @@ function Starlight:CreateWindow(cfg)
                 allCols[#allCols + 1] = sf
             end
 
-            local T = { Active = false, btn = btn, bar = bar, txt = txt, ic = ic, page = page, Instances = { Button = btn, Page = page } }
+            local T = { Active = false, btn = btn, bar = bar, txt = txt, ic = nil, page = page, section = secObj, Instances = { Button = btn, Page = page } }
             allTabs[#allTabs + 1] = T
             allTabPages[#allTabPages + 1] = page
+            secObj.tabs[#secObj.tabs + 1] = T
 
-            btn.MouseButton1Click:Connect(function() selectTab(T) end)
+            btn.MouseButton1Click:Connect(function()
+                secObj.lastTab = T
+                selectTab(T)
+            end)
             btn.MouseEnter:Connect(function()
                 if not T.Active then tw(txt, { TextColor3 = THEME.Text }, TW_FAST) end
             end)
             btn.MouseLeave:Connect(function()
                 if not T.Active then tw(txt, { TextColor3 = THEME.SubText }, TW_FAST) end
             end)
-            if #allTabs == 1 then selectTab(T) end
+            if not activeSection then
+                selectSection(secObj)
+            elseif activeSection == secObj then
+                syncSubTabWidths(secObj)
+            end
 
             local gbOrd = 0
             function T:CreateGroupbox(gbCfg, gbIdx)
@@ -2635,7 +2720,7 @@ function Starlight:CreateWindow(cfg)
     -- Built-in Home Tab (Image 3 layout)
     function Window:CreateHomeTab(hCfg)
         hCfg = hCfg or {}
-        local homeSec = Window:CreateTabSection("", false)
+        local homeSec = Window:CreateTabSection(hCfg.Name or "Home", true)
         local homeTab = homeSec:CreateTab({ Name = hCfg.Name or "Home", Columns = 1, IconChar = "⌂" }, "HomeTab")
         local page = homeTab.Instances.Page
         local col1 = page:FindFirstChild("Col_1")
