@@ -192,8 +192,8 @@ function Starlight:CreateWindow(cfg)
     Starlight.Minimized = false
     Starlight.Maximized = false
 
-    local baseW = 390
-    local baseH = 600
+    local baseW = 520
+    local baseH = 680
     if typeof(cfg.DefaultSize) == "UDim2" and cfg.DefaultSize.X.Offset > 0 then
         baseW = cfg.DefaultSize.X.Offset
         baseH = cfg.DefaultSize.Y.Offset
@@ -2355,7 +2355,7 @@ function Starlight:CreateWindow(cfg)
         return Container
     end
 
-    -- Tabs management (Portrait Horizontal Tab Bar + 1-Column Vertical Flow)
+    -- Tabs management (Portrait Horizontal Tab Bar with Section Labels + 2-Column Support)
     local allTabPages = {}
     local navOrd = 0
 
@@ -2371,10 +2371,20 @@ function Starlight:CreateWindow(cfg)
                 LayoutOrder = navOrd,
             }, navScroll)
         end
+        if showHeader ~= false and secName and secName ~= "" then
+            navOrd += 1
+            local secTag = lbl(navScroll, string.upper(tostring(secName)), 10, THEME.DimText, FONT_BOLD, Enum.TextXAlignment.Center)
+            secTag.Name = "SecTag_" .. tostring(secName)
+            secTag.Size = UDim2.fromOffset(0, 26)
+            secTag.AutomaticSize = Enum.AutomaticSize.X
+            secTag.LayoutOrder = navOrd
+            new("UIPadding", { PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 2) }, secTag)
+        end
 
         local TS = { Instance = navScroll }
         function TS:CreateTab(tCfg, tIdx)
             tCfg = tCfg or {}
+            local cols = tonumber(tCfg.Columns) or 2
             navOrd += 1
             local btn = new("TextButton", {
                 Name = "TAB_" .. tostring(tIdx or tCfg.Name),
@@ -2428,23 +2438,26 @@ function Starlight:CreateWindow(cfg)
                 Visible = false,
             }, pagesHolder)
 
-            -- Portrait 1-column smooth vertical ScrollingFrame
-            local sf = new("ScrollingFrame", {
-                Name = "Col_1",
-                BackgroundTransparency = 1,
-                BorderSizePixel = 0,
-                ScrollBarThickness = 3,
-                ScrollBarImageColor3 = THEME.StrokeHover,
-                Position = UDim2.fromOffset(0, 0),
-                Size = UDim2.fromScale(1, 1),
-                CanvasSize = UDim2.new(),
-            }, page)
-            local cl = new("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }, sf)
-            new("UIPadding", { PaddingTop = UDim.new(0, 2), PaddingBottom = UDim.new(0, 8), PaddingRight = UDim.new(0, 4) }, sf)
-            cl:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-                sf.CanvasSize = UDim2.fromOffset(0, cl.AbsoluteContentSize.Y + 12)
-            end)
-            allCols[#allCols + 1] = sf
+            local colFrames = {}
+            for c = 1, cols do
+                local sf = new("ScrollingFrame", {
+                    Name = "Col_" .. c,
+                    BackgroundTransparency = 1,
+                    BorderSizePixel = 0,
+                    ScrollBarThickness = 3,
+                    ScrollBarImageColor3 = THEME.StrokeHover,
+                    Position = UDim2.new((c - 1) / cols, (c == 1) and 0 or 4, 0, 0),
+                    Size = UDim2.new(1 / cols, (cols == 1) and 0 or -4, 1, 0),
+                    CanvasSize = UDim2.new(),
+                }, page)
+                local cl = new("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }, sf)
+                new("UIPadding", { PaddingTop = UDim.new(0, 2), PaddingBottom = UDim.new(0, 8), PaddingRight = UDim.new(0, 4) }, sf)
+                cl:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+                    sf.CanvasSize = UDim2.fromOffset(0, cl.AbsoluteContentSize.Y + 12)
+                end)
+                colFrames[c] = sf
+                allCols[#allCols + 1] = sf
+            end
 
             local T = { Active = false, btn = btn, bar = bar, txt = txt, ic = ic, page = page, Instances = { Button = btn, Page = page } }
             allTabs[#allTabs + 1] = T
@@ -2463,14 +2476,14 @@ function Starlight:CreateWindow(cfg)
             function T:CreateGroupbox(gbCfg, gbIdx)
                 gbCfg = gbCfg or {}
                 gbOrd += 1
-                local colHint = math.max(1, tonumber(gbCfg.Column) or 1)
+                local col = colFrames[math.clamp(tonumber(gbCfg.Column) or 1, 1, cols)]
                 local gb = new("Frame", {
                     Name = "GB_" .. tostring(gbIdx or gbCfg.Name),
                     BackgroundColor3 = THEME.Group,
                     BorderSizePixel = 0,
                     Size = UDim2.new(1, -2, 0, 40),
-                    LayoutOrder = (colHint * 100) + gbOrd,
-                }, sf)
+                    LayoutOrder = gbOrd,
+                }, col)
                 corner(gb, 8)
                 stroke(gb, THEME.Stroke, 1)
 
@@ -2511,15 +2524,15 @@ function Starlight:CreateWindow(cfg)
                 tbCfg = tbCfg or {}
                 gbOrd += 1
                 local styleMode = tonumber(tbCfg.Style) or 1
-                local colHint = math.max(1, tonumber(tbCfg.Column) or 1)
+                local col = colFrames[math.clamp(tonumber(tbCfg.Column) or 1, 1, cols)]
                 local wrap = new("Frame", {
                     Name = "TABBOX_" .. tostring(tbIdx or "Tabbox"),
                     BackgroundColor3 = THEME.Group,
                     BackgroundTransparency = (styleMode == 2) and 0 or 1,
                     BorderSizePixel = 0,
                     Size = UDim2.new(1, -2, 0, 44),
-                    LayoutOrder = (colHint * 100) + gbOrd,
-                }, sf)
+                    LayoutOrder = gbOrd,
+                }, col)
                 if styleMode == 2 then
                     corner(wrap, 8)
                     stroke(wrap, THEME.Stroke, 1)
@@ -2656,7 +2669,7 @@ function Starlight:CreateWindow(cfg)
 
         local function syncHomeLayout()
             local w = col1.AbsoluteSize.X
-            if w <= 0 or w < 520 then
+            if w > 0 and w < 440 then
                 leftCol.Size = UDim2.new(1, 0, 0, 284)
                 leftCol.Position = UDim2.fromOffset(0, 0)
                 rightCol.Size = UDim2.new(1, 0, 0, 284)
