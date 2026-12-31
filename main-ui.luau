@@ -70,20 +70,74 @@ local function stroke(parent, col, th)
 end
 
 local function addShadow(parent, zIdx, trans)
-    local sh = new("ImageLabel", {
-        Name = "UIShadow",
+    local holder = new("Frame", {
+        Name = "HISHADOW",
         BackgroundTransparency = 1,
-        AnchorPoint = Vector2.new(0.5, 0.5),
-        Position = UDim2.fromScale(0.5, 0.5),
-        Size = UDim2.new(1, 64, 1, 64),
-        Image = "rbxassetid://6015897843",
-        ImageColor3 = Color3.new(0, 0, 0),
-        ImageTransparency = trans or 0.2,
-        ScaleType = Enum.ScaleType.Slice,
-        SliceCenter = Rect.new(49, 49, 450, 450),
+        BorderSizePixel = 0,
+        Size = UDim2.fromScale(1, 1),
         ZIndex = zIdx or 0,
     }, parent)
-    return sh
+    local shadowCol = Color3.fromRGB(19, 21, 24)
+    local layers = {
+        {
+            Name = "antumbraShadow",
+            Image = "rbxassetid://5587865193",
+            BaseTrans = 0.94,
+            SliceCenter = Rect.new(80, 78, 189, 318),
+            Position = UDim2.new(0.500462353, 0, 0.5, 0),
+            Size = UDim2.new(1.0539248, 0, 1.34, 0),
+        },
+        {
+            Name = "penumbraShadow",
+            Image = "rbxassetid://8992230677",
+            BaseTrans = 0.55,
+            SliceCenter = Rect.new(99, 99, 99, 99),
+            Position = UDim2.new(0.501537621, 0, 0.4875, 0),
+            Size = UDim2.new(1.175, 0, 1.27, 0),
+        },
+        {
+            Name = "umbraShadow",
+            Image = "rbxassetid://76200300325831",
+            BaseTrans = 0,
+            SliceCenter = Rect.new(46, 43, 351, 355),
+            Position = UDim2.new(0.499462366, 0, 0.5, 0),
+            Size = UDim2.new(1.02688169, 48, 1.04285705, 48),
+        },
+    }
+    for _, cfg in ipairs(layers) do
+        local img = new("ImageLabel", {
+            Name = cfg.Name,
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = cfg.Position,
+            Size = cfg.Size,
+            Image = cfg.Image,
+            ImageColor3 = shadowCol,
+            ImageTransparency = cfg.BaseTrans,
+            ScaleType = Enum.ScaleType.Slice,
+            SliceCenter = cfg.SliceCenter,
+            SliceScale = 1,
+            ZIndex = zIdx or 0,
+        }, holder)
+        img:SetAttribute("_BaseTrans", cfg.BaseTrans)
+    end
+    return holder
+end
+
+local function fadeShadow(shadowHolder, show, info)
+    if not shadowHolder then return end
+    for _, ch in ipairs(shadowHolder:GetChildren()) do
+        if ch:IsA("ImageLabel") then
+            local baseT = tonumber(ch:GetAttribute("_BaseTrans")) or 0
+            if show then
+                ch.ImageTransparency = 1
+                tw(ch, { ImageTransparency = baseT }, info or TW_WIN)
+            else
+                tw(ch, { ImageTransparency = 1 }, info or TW_WIN)
+            end
+        end
+    end
 end
 
 local function accentGrad(parent, rot)
@@ -937,7 +991,7 @@ function Starlight:CreateWindow(cfg)
             fadeVeil.BackgroundTransparency = 1
             fadeVeil.Visible = true
             tw(fadeVeil, { BackgroundTransparency = 0 }, TW_WIN)
-            tw(mainShadow, { ImageTransparency = 1 }, TW_WIN)
+            fadeShadow(mainShadow, false, TW_WIN)
             local t = tw(mainScale, { Scale = 0.93 }, TW_WIN)
             t.Completed:Connect(function()
                 if Starlight.Minimized then
@@ -952,8 +1006,7 @@ function Starlight:CreateWindow(cfg)
             mainScale.Scale = 0.93
             fadeVeil.BackgroundTransparency = 0
             fadeVeil.Visible = true
-            mainShadow.ImageTransparency = 1
-            tw(mainShadow, { ImageTransparency = 0.18 }, TW_WIN)
+            fadeShadow(mainShadow, true, TW_WIN)
             tw(fadeVeil, { BackgroundTransparency = 1 }, TW_WIN)
             local t = tw(mainScale, { Scale = 1 }, TW_WIN)
             t.Completed:Connect(function()
