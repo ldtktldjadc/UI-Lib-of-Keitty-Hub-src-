@@ -37,6 +37,7 @@ local FONT_BOLD = Enum.Font.GothamBold
 local TW_UI = TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
 local TW_FAST = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local TW_WIN = TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+local TW_DRAG = TweenInfo.new(0.16, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
 
 local function tw(inst, props, info)
     if not inst or not inst.Parent then return nil end
@@ -407,8 +408,14 @@ function Starlight:CreateWindow(cfg)
     accentGrad(mobStroke, 45)
     addShadow(mobileBtn, 69, 0.45)
 
+    local allCols = {}
     -- Unified pointer dispatcher (zero RenderStepped loops)
     local activeMove, activeEnd = nil, nil
+    local function setColsScroll(enabled)
+        for _, sf in ipairs(allCols) do
+            if sf and sf.Parent then sf.ScrollingEnabled = enabled end
+        end
+    end
     track(UserInputService.InputChanged:Connect(function(inp)
         if not activeMove then return end
         if inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch then
@@ -421,6 +428,7 @@ function Starlight:CreateWindow(cfg)
             local e = activeEnd
             activeMove = nil
             activeEnd = nil
+            setColsScroll(true)
             if e then e() end
         end
     end))
@@ -479,7 +487,6 @@ function Starlight:CreateWindow(cfg)
     }, popupOverlay)
     corner(ddPop, 6)
     stroke(ddPop, THEME.StrokeHover, 1)
-    addShadow(ddPop, 119, 0.45)
     local ddLay = new("UIListLayout", { Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder }, ddPop)
     new("UIPadding", { PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4), PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4) }, ddPop)
     ddLay:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
@@ -780,12 +787,14 @@ function Starlight:CreateWindow(cfg)
     local function bindDrag(handle)
         handle.InputBegan:Connect(function(inp)
             if not isPointerDown(inp) then return end
+            closeDd(true); cpPop.Visible = false
             if Starlight.Maximized then setMax(false, true) end
             local s0, p0 = inp.Position, mainWrap.Position
             activeMove = function(pos)
                 local d = pos - s0
-                mainWrap.Position = UDim2.new(p0.X.Scale, p0.X.Offset + d.X, p0.Y.Scale, p0.Y.Offset + d.Y)
-                savedPos = mainWrap.Position
+                local targetPos = UDim2.new(p0.X.Scale, p0.X.Offset + d.X, p0.Y.Scale, p0.Y.Offset + d.Y)
+                savedPos = targetPos
+                tw(mainWrap, { Position = targetPos }, TW_DRAG)
             end
             activeEnd = nil
         end)
@@ -827,7 +836,7 @@ function Starlight:CreateWindow(cfg)
             local d = pos - s0
             if d.Magnitude > 8 then moved = true end
             if moved then
-                mobileBtn.Position = UDim2.new(p0.X.Scale, p0.X.Offset + d.X, p0.Y.Scale, p0.Y.Offset + d.Y)
+                tw(mobileBtn, { Position = UDim2.new(p0.X.Scale, p0.X.Offset + d.X, p0.Y.Scale, p0.Y.Offset + d.Y) }, TW_DRAG)
             end
         end
         activeEnd = function()
@@ -837,6 +846,73 @@ function Starlight:CreateWindow(cfg)
 
     local activeKeyPicker = nil
     local boundKeybinds = {}
+
+    -- Floating Keybind List HUD (hidden on mobile by default)
+    local kbShow = not isTouch
+    local kbHud = new("Frame", {
+        Name = "KeybindHUD",
+        Position = UDim2.new(0, 14, 0, 110),
+        Size = UDim2.fromOffset(186, 36),
+        BackgroundColor3 = THEME.Group,
+        BackgroundTransparency = 0.08,
+        BorderSizePixel = 0,
+        Visible = false,
+        ZIndex = 65,
+    }, gui)
+    corner(kbHud, 7)
+    stroke(kbHud, THEME.Stroke, 1)
+    addShadow(kbHud, 64, 0.45)
+    local kbTopLine = new("Frame", {
+        Size = UDim2.new(1, 0, 0, 2),
+        BorderSizePixel = 0,
+        BackgroundColor3 = Color3.new(1, 1, 1),
+        ZIndex = 66,
+    }, kbHud)
+    accentGrad(kbTopLine, 0)
+    local kbTitle = lbl(kbHud, "Keybinds", 12, THEME.Text, FONT_BOLD)
+    kbTitle.Position = UDim2.fromOffset(10, 4); kbTitle.Size = UDim2.new(1, -20, 0, 20); kbTitle.ZIndex = 66
+    local kbList = new("Frame", {
+        BackgroundTransparency = 1,
+        Position = UDim2.fromOffset(8, 26),
+        Size = UDim2.new(1, -16, 0, 0),
+        ZIndex = 66,
+    }, kbHud)
+    new("UIListLayout", { Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder }, kbList)
+
+    kbHud.InputBegan:Connect(function(inp)
+        if not isPointerDown(inp) then return end
+        local s0, p0 = inp.Position, kbHud.Position
+        activeMove = function(pos)
+            local d = pos - s0
+            tw(kbHud, { Position = UDim2.new(p0.X.Scale, p0.X.Offset + d.X, p0.Y.Scale, p0.Y.Offset + d.Y) }, TW_DRAG)
+        end
+        activeEnd = nil
+    end)
+
+    local function refreshKeybindMenu()
+        if not kbShow or isTouch then
+            kbHud.Visible = false
+            return
+        end
+        local cnt = 0
+        local maxW = 178
+        for _, item in ipairs(boundKeybinds) do
+            if item.hudLbl then
+                local hasK = (item.key ~= "None" and item.key ~= "")
+                if item.state or hasK then
+                    item.hudLbl.Text = string.format("[%s] %s (%s)", item.key, item.name, item.mode)
+                    item.hudLbl.TextColor3 = item.state and THEME.AccentSolid or THEME.SubText
+                    item.hudLbl.Visible = true
+                    cnt += 1
+                    maxW = math.max(maxW, #item.hudLbl.Text * 7 + 22)
+                else
+                    item.hudLbl.Visible = false
+                end
+            end
+        end
+        kbHud.Visible = (cnt > 0)
+        kbHud.Size = UDim2.fromOffset(maxW, 32 + math.max(1, cnt) * 18)
+    end
 
     local function inpToKeyName(inp)
         if inp.UserInputType == Enum.UserInputType.Keyboard and inp.KeyCode ~= Enum.KeyCode.Unknown then
@@ -882,16 +958,45 @@ function Starlight:CreateWindow(cfg)
             if type(kb) == "string" and kb ~= "" and kn == kb then
                 setMin(not Starlight.Minimized)
             end
+            local changed = false
             for _, item in ipairs(boundKeybinds) do
-                if item.key == kn and item.onTrigger then
-                    item.onTrigger(kn)
+                if item.key == kn and not item.isMenuKey then
+                    if item.mode == "Toggle" then
+                        item.state = not item.state
+                        if item.onTrigger then item.onTrigger(item.state, kn) end
+                        changed = true
+                    elseif item.mode == "Hold" and not item.state then
+                        item.state = true
+                        if item.onTrigger then item.onTrigger(true, kn) end
+                        changed = true
+                    end
                 end
             end
+            if changed then refreshKeybindMenu() end
         end
+    end))
+
+    track(UserInputService.InputEnded:Connect(function(inp)
+        if activeKeyPicker then return end
+        local kn = inpToKeyName(inp)
+        if not kn then return end
+        local changed = false
+        for _, item in ipairs(boundKeybinds) do
+            if item.mode == "Hold" and item.key == kn and item.state then
+                item.state = false
+                if item.onTrigger then item.onTrigger(false, kn) end
+                changed = true
+            end
+        end
+        if changed then refreshKeybindMenu() end
     end))
 
     -- Tab state
     local Window = { Instance = mainWrap }
+    function Window:SetKeybindMenu(v)
+        kbShow = not not v
+        refreshKeybindMenu()
+    end
     local allTabs = {}
     local activeTab = nil
 
@@ -1146,7 +1251,7 @@ function Starlight:CreateWindow(cfg)
                 if s.X <= 0 then return end
                 setVal(mn + math.clamp((pos.X - a.X) / s.X, 0, 1) * (mx - mn), true, false)
             end
-            hit.InputBegan:Connect(function(inp) if isPointerDown(inp) then fromPos(inp.Position); activeMove = fromPos end end)
+            hit.InputBegan:Connect(function(inp) if isPointerDown(inp) then setColsScroll(false); fromPos(inp.Position); activeMove = fromPos end end)
             valBox.FocusLost:Connect(function()
                 local n = tonumber(valBox.Text)
                 if n then setVal(n, true, true) else paint(false) end
@@ -1302,8 +1407,8 @@ function Starlight:CreateWindow(cfg)
                 local st = stroke(dd, THEME.Stroke, 1)
                 local dh = lbl(dd, "", 12, THEME.Text, FONT_MED)
                 dh.Position = UDim2.fromOffset(8, 0); dh.Size = UDim2.new(1, -22, 1, 0)
-                lbl(dd, "▾", 11, THEME.SubText, FONT_MED, Enum.TextXAlignment.Center).Position = UDim2.new(1, -16, 0, 0)
-                dd:FindFirstChildOfClass("TextLabel")
+                local arr = lbl(dd, "▾", 11, THEME.SubText, FONT_MED, Enum.TextXAlignment.Center)
+                arr.Position = UDim2.new(1, -16, 0, 0); arr.Size = UDim2.new(0, 14, 1, 0)
 
                 local function head() dh.Text = (#cur == 0) and tostring(dc.Placeholder or "--") or table.concat(cur, ", ") end
                 head()
@@ -1381,12 +1486,35 @@ function Starlight:CreateWindow(cfg)
             ec = ec or {}
             local keyName = tostring(ec.CurrentKeybind or ec.CurrentValue or "None")
             if keyName == "" then keyName = "None" end
+            local modeName = tostring(ec.Mode or "Toggle")
             local r = makeRow(30)
             r.Name = "KEYBIND_" .. tostring(eidx or ec.Name)
+            if isTouch and ec.HideOnMobile ~= false then
+                r.Visible = false
+            end
+
             local il = lbl(r, ec.IconChar or "⌨", 12, THEME.SubText, FONT_MED, Enum.TextXAlignment.Center)
             il.Position = UDim2.fromOffset(2, 0); il.Size = UDim2.fromOffset(20, 30)
             local hl = lbl(r, ec.Name or "Keybind", 13, THEME.Text, FONT_MED)
-            hl.Position = UDim2.fromOffset(26, 0); hl.Size = UDim2.new(1, -110, 1, 0)
+            hl.Position = UDim2.fromOffset(26, 0); hl.Size = UDim2.new(1, -138, 1, 0)
+
+            local modeBtn = nil
+            if not ec.IsMenuKey then
+                modeBtn = new("TextButton", {
+                    Text = modeName:sub(1, 1),
+                    Font = FONT_BOLD,
+                    TextSize = 11,
+                    TextColor3 = THEME.SubText,
+                    AutoButtonColor = false,
+                    AnchorPoint = Vector2.new(1, 0.5),
+                    Position = UDim2.new(1, -78, 0.5, 0),
+                    Size = UDim2.fromOffset(22, 22),
+                    BackgroundColor3 = THEME.Elem,
+                    BorderSizePixel = 0,
+                }, r)
+                corner(modeBtn, 5)
+                stroke(modeBtn, THEME.Stroke, 1)
+            end
 
             local pill = new("TextButton", {
                 Text = keyName,
@@ -1396,20 +1524,46 @@ function Starlight:CreateWindow(cfg)
                 AutoButtonColor = false,
                 AnchorPoint = Vector2.new(1, 0.5),
                 Position = UDim2.new(1, -4, 0.5, 0),
-                Size = UDim2.fromOffset(72, 22),
+                Size = UDim2.fromOffset(70, 22),
                 BackgroundColor3 = THEME.Elem,
                 BorderSizePixel = 0,
             }, r)
             corner(pill, 5)
             local pStroke = stroke(pill, THEME.Stroke, 1)
 
+            local hudLbl = nil
+            if not ec.IsMenuKey then
+                hudLbl = lbl(kbList, "", 11, THEME.SubText, FONT_MED)
+                hudLbl.Size = UDim2.new(1, 0, 0, 16)
+                hudLbl.Visible = false
+                hudLbl.ZIndex = 67
+            end
+
             local entry = {
+                name = tostring(ec.Name or "Keybind"),
                 key = keyName,
-                onTrigger = function(k)
-                    if ec.Callback then ec.Callback(k) end
+                mode = modeName,
+                state = (modeName == "Always"),
+                isMenuKey = not not ec.IsMenuKey,
+                hudLbl = hudLbl,
+                onTrigger = function(st, k)
+                    if ec.Callback then ec.Callback(st, k) end
                 end,
             }
             boundKeybinds[#boundKeybinds + 1] = entry
+            refreshKeybindMenu()
+
+            if modeBtn then
+                local modes = { "Toggle", "Hold", "Always" }
+                modeBtn.MouseButton1Click:Connect(function()
+                    local idxM = table.find(modes, entry.mode) or 1
+                    entry.mode = modes[(idxM % #modes) + 1]
+                    modeBtn.Text = entry.mode:sub(1, 1)
+                    entry.state = (entry.mode == "Always")
+                    if ec.Callback and entry.mode == "Always" then ec.Callback(true, entry.key) end
+                    refreshKeybindMenu()
+                end)
+            end
 
             local function setKey(newK, fire)
                 newK = tostring(newK or "None")
@@ -1419,6 +1573,7 @@ function Starlight:CreateWindow(cfg)
                 pill.Text = newK
                 tw(pStroke, { Color = THEME.Stroke }, TW_FAST)
                 tw(pill, { BackgroundColor3 = THEME.Elem }, TW_FAST)
+                refreshKeybindMenu()
                 if fire and ec.ChangedCallback then ec.ChangedCallback(newK) end
             end
 
@@ -1432,15 +1587,18 @@ function Starlight:CreateWindow(cfg)
             end)
 
             local o = { Instance = r, Values = ec }
+            function o:GetState() return entry.state end
             function o:Set(n)
                 if type(n) == "table" then
-                    if n.Name ~= nil then ec.Name = n.Name; hl.Text = tostring(n.Name) end
+                    if n.Name ~= nil then ec.Name = n.Name; entry.name = tostring(n.Name); hl.Text = entry.name end
+                    if n.Mode ~= nil then entry.mode = tostring(n.Mode); if modeBtn then modeBtn.Text = entry.mode:sub(1, 1) end end
                     if n.CurrentKeybind ~= nil or n.CurrentValue ~= nil then
                         setKey(n.CurrentKeybind or n.CurrentValue, false)
                     end
                 elseif type(n) == "string" then
                     setKey(n, false)
                 end
+                refreshKeybindMenu()
             end
             return o
         end
@@ -1571,6 +1729,7 @@ function Starlight:CreateWindow(cfg)
                     sf.CanvasSize = UDim2.fromOffset(0, cl.AbsoluteContentSize.Y + 10)
                 end)
                 colFrames[c] = sf
+                allCols[#allCols + 1] = sf
             end
 
             local T = { Active = false, btn = btn, bar = bar, txt = txt, ic = ic, page = page, Instances = { Button = btn, Page = page } }
@@ -1760,9 +1919,8 @@ function Starlight:CreateWindow(cfg)
         end)
         local wCard = new("Frame", { BackgroundColor3 = THEME.Group, BorderSizePixel = 0, Position = UDim2.fromOffset(64, 0), Size = UDim2.new(1, -64, 0, 56) }, banner)
         corner(wCard, 8); stroke(wCard, THEME.Stroke, 1)
-        lbl(wCard, "Hello, " .. LP.DisplayName, 16, THEME.Text, FONT_BOLD).Position = UDim2.fromOffset(14, 8)
-        local wTitle = wCard:FindFirstChildOfClass("TextLabel")
-        if wTitle then wTitle.Size = UDim2.new(1, -24, 0, 22) end
+        local wTitle = lbl(wCard, "Hello, " .. LP.DisplayName, 16, THEME.Text, FONT_BOLD)
+        wTitle.Position = UDim2.fromOffset(14, 8); wTitle.Size = UDim2.new(1, -24, 0, 22)
         local execName = (type(identifyexecutor) == "function" and select(1, pcall(identifyexecutor)) and identifyexecutor()) or "Executor"
         local wSub = lbl(wCard, LP.Name .. " - " .. tostring(execName) .. " - " .. tostring(hCfg.GameName or "Roblox"), 12, THEME.SubText, FONT_REG)
         wSub.Position = UDim2.fromOffset(14, 30); wSub.Size = UDim2.new(1, -24, 0, 18)
@@ -1793,8 +1951,8 @@ function Starlight:CreateWindow(cfg)
 
         -- Server Card
         local srvCard = makeGlowCard(leftCol, 206, Color3.fromRGB(35, 140, 95), 1)
-        lbl(srvCard, "Server", 14, THEME.Text, FONT_BOLD).Position = UDim2.fromOffset(12, 8)
-        srvCard:FindFirstChildOfClass("TextLabel").Size = UDim2.new(1, -24, 0, 18)
+        local srvTitle = lbl(srvCard, "Server", 14, THEME.Text, FONT_BOLD)
+        srvTitle.Position = UDim2.fromOffset(12, 8); srvTitle.Size = UDim2.new(1, -24, 0, 18)
         local srvSub = lbl(srvCard, "Information on the session you're currently in", 11, THEME.SubText, FONT_REG)
         srvSub.Position = UDim2.fromOffset(12, 26); srvSub.Size = UDim2.new(1, -24, 0, 16)
 
