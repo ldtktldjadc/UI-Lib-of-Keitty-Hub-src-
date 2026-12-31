@@ -75,10 +75,10 @@ local function addShadow(parent, zIdx, trans)
         BackgroundTransparency = 1,
         AnchorPoint = Vector2.new(0.5, 0.5),
         Position = UDim2.fromScale(0.5, 0.5),
-        Size = UDim2.new(1, 34, 1, 34),
+        Size = UDim2.new(1, 64, 1, 64),
         Image = "rbxassetid://6015897843",
         ImageColor3 = Color3.new(0, 0, 0),
-        ImageTransparency = trans or 0.4,
+        ImageTransparency = trans or 0.2,
         ScaleType = Enum.ScaleType.Slice,
         SliceCenter = Rect.new(49, 49, 450, 450),
         ZIndex = zIdx or 0,
@@ -205,7 +205,7 @@ function Starlight:CreateWindow(cfg)
         BackgroundTransparency = 1,
         Size = UDim2.fromOffset(baseW, baseH),
     }, gui)
-    local mainShadow = addShadow(mainWrap, 1, 0.38)
+    local mainShadow = addShadow(mainWrap, 1, 0.18)
     local mainScale = new("UIScale", { Scale = 0.94 }, mainWrap)
 
     local main = new("Frame", {
@@ -884,7 +884,7 @@ function Starlight:CreateWindow(cfg)
             fadeVeil.BackgroundTransparency = 0
             fadeVeil.Visible = true
             mainShadow.ImageTransparency = 1
-            tw(mainShadow, { ImageTransparency = 0.38 }, TW_WIN)
+            tw(mainShadow, { ImageTransparency = 0.18 }, TW_WIN)
             tw(fadeVeil, { BackgroundTransparency = 1 }, TW_WIN)
             local t = tw(mainScale, { Scale = 1 }, TW_WIN)
             t.Completed:Connect(function()
@@ -1010,7 +1010,9 @@ function Starlight:CreateWindow(cfg)
     kbEmptyLbl.ZIndex = 67
 
     local function isKeyStillDown(kn)
-        if kn == "MB2" then
+        if kn == "MB1" then
+            return UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
+        elseif kn == "MB2" then
             return UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
         elseif kn == "MB3" then
             return UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton3)
@@ -1084,6 +1086,8 @@ function Starlight:CreateWindow(cfg)
     local function inpToKeyName(inp)
         if inp.UserInputType == Enum.UserInputType.Keyboard and inp.KeyCode ~= Enum.KeyCode.Unknown then
             return inp.KeyCode.Name
+        elseif inp.UserInputType == Enum.UserInputType.MouseButton1 then
+            return "MB1"
         elseif inp.UserInputType == Enum.UserInputType.MouseButton2 then
             return "MB2"
         elseif inp.UserInputType == Enum.UserInputType.MouseButton3 then
@@ -1882,9 +1886,11 @@ function Starlight:CreateWindow(cfg)
                 pill.Text = "..."
                 tw(pStroke, { Color = THEME.AccentSolid }, TW_FAST)
                 tw(pill, { BackgroundColor3 = THEME.ElemHover }, TW_FAST)
-                activeKeyPicker = function(picked)
-                    setKey(picked, true)
-                end
+                task.defer(function()
+                    activeKeyPicker = function(picked)
+                        setKey(picked, true)
+                    end
+                end)
             end)
 
             local o = { Instance = r, Values = ec }
