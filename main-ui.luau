@@ -84,7 +84,7 @@ local TW_OPEN = TweenInfo.new(0.38, Enum.EasingStyle.Back, Enum.EasingDirection.
 local TW_BACK = TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 local TW_DRAG = TweenInfo.new(0.35, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out)
 
-local _isMobile = UIS.TouchEnabled and (not UIS.MouseEnabled or not UIS.KeyboardEnabled)
+local _isMobile = UserInputService.TouchEnabled and (not UserInputService.MouseEnabled or not UserInputService.KeyboardEnabled)
 local _noopTween = {
     Cancel = function() end,
     Completed = { Connect = function(_, fn) task.defer(fn) end },
