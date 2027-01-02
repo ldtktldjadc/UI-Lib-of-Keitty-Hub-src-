@@ -58,6 +58,15 @@ local ICONS = {
     Warning = "rbxassetid://129398364168201",
 }
 
+task.spawn(function()
+    pcall(function()
+        ContentProvider:PreloadAsync({
+            ICONS.Close, ICONS.Minimize, ICONS.Maximize, ICONS.Bell, ICONS.Search,
+            ICONS.Dropdown, ICONS.ColorPicker, ICONS.Mobile, ICONS.LoadingCircle, ICONS.Check,
+        })
+    end)
+end)
+
 local function pickFont(preferred, fallback)
     local ok, f = pcall(function() return Enum.Font[preferred] end)
     return (ok and f) or fallback
@@ -75,15 +84,17 @@ local TW_OPEN = TweenInfo.new(0.38, Enum.EasingStyle.Back, Enum.EasingDirection.
 local TW_BACK = TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 local TW_DRAG = TweenInfo.new(0.35, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out)
 
-local _isMobile = UserInputService.TouchEnabled
-local _noopCompleted = { Connect = function(_, fn) if type(fn) == "function" then task.defer(fn) end end }
-local _noopTween = { Cancel = function() end, Completed = _noopCompleted }
+local _isMobile = UIS.TouchEnabled and (not UIS.MouseEnabled or not UIS.KeyboardEnabled)
+local _noopTween = {
+    Cancel = function() end,
+    Completed = { Connect = function(_, fn) task.defer(fn) end },
+}
 
 local function tw(inst, props, info)
     if not inst or not inst.Parent then return nil end
-    if (info and info.Time == 0) or _isMobile then
+    if _isMobile then
         for k, v in pairs(props) do
-            inst[k] = v
+            pcall(function() inst[k] = v end)
         end
         return _noopTween
     end
@@ -107,11 +118,7 @@ local function corner(parent, r)
     return new("UICorner", { CornerRadius = UDim.new(0, r or 6) }, parent)
 end
 
-local _dummyStroke = { Color = Color3.new(1, 1, 1), Transparency = 0.78, Thickness = 1, Enabled = true }
-local function stroke(parent, col, th, tr, keepOnMobile)
-    if _isMobile and not keepOnMobile then
-        return _dummyStroke
-    end
+local function stroke(parent, col, th, tr)
     return new("UIStroke", {
         Color = col or THEME.Stroke,
         Thickness = th or 1,
@@ -124,11 +131,12 @@ local function addShadow(parent, zIdx, trans, blurPx, offsetY)
     if _isMobile then return nil end
     local ok, sh = pcall(Instance.new, "UIShadow")
     if ok and sh then
-        local baseT = trans or 0.42
+        local baseT = trans or 0.45
+        local br = blurPx or 24
         sh.Name = "UIShadow"
         sh.Color = Color3.fromRGB(0, 0, 0)
         sh.Transparency = baseT
-        sh.BlurRadius = UDim.new(0, blurPx or 24)
+        sh.BlurRadius = UDim.new(0, br)
         sh.Offset = UDim2.new(0, 0, 0, offsetY or 6)
         pcall(function() sh.ShowBehindParent = false end)
         sh:SetAttribute("_BaseTrans", baseT)
@@ -141,29 +149,29 @@ end
 local function fadeShadow(sh, show, info)
     if not sh then return end
     if sh:IsA("UIShadow") then
-        local baseT = tonumber(sh:GetAttribute("_BaseTrans")) or 0.42
+        local baseT = tonumber(sh:GetAttribute("_BaseTrans")) or 0.45
         if show then
             sh.Transparency = 1
-            tw(sh, { Transparency = baseT }, info or TW_FAST)
+            tw(sh, { Transparency = baseT }, info or TW_WIN)
         else
-            tw(sh, { Transparency = 1 }, info or TW_FAST)
+            tw(sh, { Transparency = 1 }, info or TW_WIN)
         end
     end
 end
 
-local _dummyGrad = { Enabled = true }
 local function accentGrad(parent, rot, brighter)
     if _isMobile then
         if parent then
-            if parent:IsA("Frame") then
-                parent.BackgroundColor3 = THEME.AccentSolid
-            elseif parent:IsA("ImageLabel") then
-                parent.ImageColor3 = THEME.AccentSolid
-            elseif parent:IsA("UIStroke") then
-                parent.Color = THEME.AccentSolid
+            local c = brighter and THEME.AccentGlow or THEME.AccentSolid
+            if parent:IsA("UIStroke") then
+                parent.Color = c
+            elseif parent:IsA("ImageLabel") or parent:IsA("ImageButton") then
+                parent.ImageColor3 = c
+            elseif parent:IsA("GuiObject") then
+                parent.BackgroundColor3 = c
             end
         end
-        return _dummyGrad
+        return nil
     end
     return new("UIGradient", {
         Color = brighter and THEME.AccentBrighter or THEME.AccentSeq,
@@ -225,7 +233,6 @@ local Starlight = {
 }
 
 local _conns = {}
-local _pages = {}
 local _alive = false
 local _blurFx = nil
 local function track(c)
@@ -241,11 +248,6 @@ function Starlight:Destroy()
         if c and c.Connected then
             c:Disconnect()
         end
-    end
-    for i = #_pages, 1, -1 do
-        local pg = _pages[i]
-        _pages[i] = nil
-        if pg then pcall(function() pg:Destroy() end) end
     end
     if _blurFx and _blurFx.Parent then
         pcall(function() _blurFx:Destroy() end)
@@ -293,7 +295,7 @@ function Starlight:CreateWindow(cfg)
         baseH = cfg.DefaultSize.Y.Offset
     end
 
-    -- Background BlurEffect while UI is open (PC only; completely skipped on mobile)
+    -- Background BlurEffect while UI is open (disabled on mobile for performance)
     if not _isMobile then
         pcall(function()
             for _, ch in ipairs(Lighting:GetChildren()) do
@@ -318,7 +320,7 @@ function Starlight:CreateWindow(cfg)
         BackgroundTransparency = 1,
         Size = UDim2.fromOffset(baseW, baseH),
     }, gui)
-    local mainScale = new("UIScale", { Scale = 1 }, mainWrap)
+    local mainScale = new("UIScale", { Scale = 0.94 }, mainWrap)
 
     local main = new("Frame", {
         Name = "MainWindow",
@@ -329,14 +331,14 @@ function Starlight:CreateWindow(cfg)
         ZIndex = 2,
     }, mainWrap)
     corner(main, 11)
-    local mainShadow = addShadow(main, 1, 0.38, 26, 7)
-    -- Clean static hairline window border
-    stroke(main, Color3.fromRGB(64, 70, 84), 1, 0.48, true)
+    local mainShadow = addShadow(main, 1, 0.38, 28, 8)
+    -- Clean static hairline window border (no rotating RGB/AI glow)
+    stroke(main, Color3.fromRGB(64, 70, 84), 1, 0.48)
     Starlight.Window = { Instance = mainWrap }
 
-    -- Lightweight opacity fade veil (no multi-stage resize morph reflow)
+    -- Official Starlight "New Loading Screen" morph animation (compact card -> avatar pop -> morph into full UI)
     local fadeVeil = new("Frame", {
-        Name = "FadeVeil",
+        Name = "NewLoadingScreen",
         BackgroundColor3 = THEME.Topbar,
         BackgroundTransparency = 0,
         BorderSizePixel = 0,
@@ -344,22 +346,142 @@ function Starlight:CreateWindow(cfg)
         ZIndex = 90,
         Visible = true,
     }, main)
-    corner(fadeVeil, 11)
+    corner(fadeVeil, 12)
 
-    task.defer(function()
-        setBlur(true)
-        fadeShadow(mainShadow, true, TW_FAST)
-        local t = tw(fadeVeil, { BackgroundTransparency = 1 }, TW_FAST)
-        if t then
-            t.Completed:Connect(function()
-                if not Starlight.Minimized and fadeVeil.Parent then
-                    fadeVeil.Visible = false
-                end
+    local loadContent = new("Frame", {
+        BackgroundTransparency = 1,
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.fromScale(0.5, 0.5),
+        Size = UDim2.fromOffset(330, 86),
+        ZIndex = 91,
+    }, fadeVeil)
+    local loadIconWrap = new("Frame", {
+        BackgroundTransparency = 1,
+        AnchorPoint = Vector2.new(0, 0.5),
+        Position = UDim2.new(0, 0, 0.5, 0),
+        Size = UDim2.fromOffset(74, 74),
+        ZIndex = 91,
+    }, loadContent)
+    local loadAvatar = new("ImageLabel", {
+        BackgroundColor3 = THEME.Group,
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.fromScale(0.5, 0.5),
+        Size = UDim2.fromOffset(42, 42),
+        Image = "",
+        ImageTransparency = 1,
+        ZIndex = 92,
+    }, loadIconWrap)
+    corner(loadAvatar, 36)
+    local loadRing = new("ImageLabel", {
+        BackgroundTransparency = 1,
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.fromScale(0.5, 0.5),
+        Size = UDim2.fromOffset(66, 66),
+        Image = ICONS.LoadingCircle,
+        ImageColor3 = Color3.new(1, 1, 1),
+        ImageTransparency = 1,
+        ZIndex = 93,
+    }, loadIconWrap)
+    accentGrad(loadRing, 45, true)
+
+    local loadTextWrap = new("Frame", {
+        BackgroundTransparency = 1,
+        AnchorPoint = Vector2.new(0, 0.5),
+        Position = UDim2.new(0, 86, 0.5, 0),
+        Size = UDim2.new(1, -86, 0, 56),
+        ClipsDescendants = true,
+        ZIndex = 91,
+    }, loadContent)
+    local loadTitle = lbl(loadTextWrap, cfg.Name or "KeittyHub", 18, THEME.Text, FONT_BOLD)
+    loadTitle.Position = UDim2.fromOffset(0, 4)
+    loadTitle.Size = UDim2.new(1, 0, 0, 24)
+    loadTitle.TextTransparency = 1
+    loadTitle.ZIndex = 92
+    local loadPlayerName = lbl(loadTextWrap, LP.DisplayName, 18, THEME.Text, FONT_BOLD)
+    loadPlayerName.Position = UDim2.fromOffset(0, 32)
+    loadPlayerName.Size = UDim2.new(1, 0, 0, 24)
+    loadPlayerName.TextTransparency = 1
+    loadPlayerName.ZIndex = 92
+    accentGrad(loadPlayerName, 0, true)
+    local loadSub = lbl(loadTextWrap, "Loading Interface...", 12, THEME.SubText, FONT_MED)
+    loadSub.Position = UDim2.fromOffset(0, 30)
+    loadSub.Size = UDim2.new(1, 0, 0, 18)
+    loadSub.TextTransparency = 1
+    loadSub.ZIndex = 92
+    local loadVer = lbl(fadeVeil, tostring(cfg.Subtitle or "Starlight") .. "  •  V2", 11, THEME.SubText, FONT_MED, Enum.TextXAlignment.Center)
+    loadVer.AnchorPoint = Vector2.new(0.5, 1)
+    loadVer.Position = UDim2.new(0.5, 0, 1, -14)
+    loadVer.Size = UDim2.new(1, -24, 0, 16)
+    loadVer.TextTransparency = 1
+    loadVer.ZIndex = 92
+
+    if _isMobile then
+        mainScale.Scale = 1
+        fadeVeil.Visible = false
+        loadContent.Visible = false
+        loadVer.Visible = false
+    else
+        task.spawn(function()
+            local ok, url = pcall(function()
+                return Players:GetUserThumbnailAsync(LP.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size352x352)
             end)
-        else
-            fadeVeil.Visible = false
-        end
-    end)
+            if ok and url and loadAvatar.Parent then loadAvatar.Image = url end
+        end)
+
+        mainScale.Scale = 0.92
+        task.defer(function()
+            setBlur(true)
+            local finalSize = mainWrap.Size
+            local finalPos = mainWrap.Position
+            local vp = getViewport()
+            local iy = getInsetY()
+            local compactW = math.min(440, finalSize.X.Offset)
+            local compactH = math.min(240, finalSize.Y.Offset)
+            mainWrap.Size = UDim2.fromOffset(compactW, compactH)
+            mainWrap.Position = UDim2.fromOffset(math.floor((vp.X - compactW) * 0.5), math.floor(iy + (vp.Y - iy - compactH) * 0.5))
+
+            fadeShadow(mainShadow, true, TW_WIN)
+            tw(mainScale, { Scale = 1 }, TW_OPEN)
+            tw(loadVer, { TextTransparency = 0.35 }, TW_UI)
+            task.wait(0.06)
+            tw(loadRing, { ImageTransparency = 0 }, TW_WIN)
+            tw(loadTitle, { TextTransparency = 0 }, TW_WIN)
+            task.wait(0.05)
+            tw(loadSub, { TextTransparency = 0 }, TW_WIN)
+            tw(loadRing, { Rotation = 450 }, TweenInfo.new(1.15, Enum.EasingStyle.Back, Enum.EasingDirection.Out))
+
+            task.wait(0.58)
+            if not fadeVeil.Parent then return end
+            loadSub.Text = "Welcome back!"
+            tw(loadTitle, { TextTransparency = 1, Position = UDim2.fromOffset(0, -18) }, TW_UI)
+            tw(loadPlayerName, { TextTransparency = 0, Position = UDim2.fromOffset(0, 4) }, TW_WIN)
+            tw(loadRing, { ImageTransparency = 1 }, TW_FAST)
+            tw(loadAvatar, { ImageTransparency = 0, BackgroundTransparency = 0, Size = UDim2.fromOffset(60, 60) }, TweenInfo.new(0.55, Enum.EasingStyle.Back, Enum.EasingDirection.Out))
+
+            task.wait(0.55)
+            if not fadeVeil.Parent then return end
+            -- Morph compact loading card smoothly into full Starlight window
+            tw(mainWrap, { Size = finalSize, Position = finalPos }, TW_MORPH)
+            tw(loadAvatar, { Size = UDim2.fromOffset(74, 74), ImageTransparency = 1, BackgroundTransparency = 1 }, TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.In))
+            tw(loadPlayerName, { Position = UDim2.fromOffset(0, 28), TextTransparency = 1 }, TW_UI)
+            tw(loadSub, { TextTransparency = 1 }, TW_FAST)
+            tw(loadVer, { TextTransparency = 1 }, TW_FAST)
+            task.wait(0.28)
+            if not fadeVeil.Parent then return end
+            local t = tw(fadeVeil, { BackgroundTransparency = 1 }, TW_WIN)
+            if t then
+                t.Completed:Connect(function()
+                    if not Starlight.Minimized and fadeVeil.Parent then
+                        fadeVeil.Visible = false
+                        loadContent.Visible = false
+                        loadVer.Visible = false
+                    end
+                end)
+            end
+        end)
+    end
 
     -- Static subtle polish (no spinning rainbow strokes)
 
@@ -635,7 +757,7 @@ function Starlight:CreateWindow(cfg)
     local notifCount = 0
     function Starlight:Notification(nCfg)
         nCfg = nCfg or {}
-        if not _alive then return end
+        if not gui.Parent then return end
         notifCount += 1
         local dur = tonumber(nCfg.Duration) or 3.5
 
@@ -1426,28 +1548,21 @@ function Starlight:CreateWindow(cfg)
 
     local function selectTab(tab)
         if activeTab == tab then return end
-        local oldIdx = (not _isMobile and activeTab) and table.find(allTabs, activeTab) or 0
-        local newIdx = (not _isMobile) and table.find(allTabs, tab) or 0
-        local slideX = (oldIdx > 0 and newIdx < oldIdx) and -14 or 14
+        local oldIdx = activeTab and table.find(allTabs, activeTab) or 0
+        local newIdx = table.find(allTabs, tab) or 0
+        local slideX = (oldIdx > 0 and newIdx < oldIdx) and -16 or 16
         closeDd(true)
         cpPop.Visible = false
         activeTab = tab
         for _, t in ipairs(allTabs) do
             local on = (t == tab)
             t.Active = on
-            if on and not _isMobile then
-                t.page.Position = UDim2.fromOffset(slideX, 3)
+            if on then
+                t.page.Position = UDim2.fromOffset(slideX, 4)
                 t.page.Visible = true
                 tw(t.page, { Position = UDim2.fromOffset(0, 0) }, TW_UI)
             else
-                t.page.Visible = on
-                if on and t.layoutSyncs then
-                    task.defer(function()
-                        if t.Active then
-                            for _, fn in ipairs(t.layoutSyncs) do fn() end
-                        end
-                    end)
-                end
+                t.page.Visible = false
             end
             styleTab(t, on, false)
         end
@@ -1499,11 +1614,9 @@ function Starlight:CreateWindow(cfg)
             AutomaticSize = autoY and Enum.AutomaticSize.Y or Enum.AutomaticSize.None,
             LayoutOrder = orderNum,
         }, parentContainer)
-        if not _isMobile then
-            corner(r, 6)
-            r.MouseEnter:Connect(function() tw(r, { BackgroundTransparency = 0.84 }, TW_FAST) end)
-            r.MouseLeave:Connect(function() tw(r, { BackgroundTransparency = 1 }, TW_FAST) end)
-        end
+        corner(r, 6)
+        r.MouseEnter:Connect(function() tw(r, { BackgroundTransparency = 0.84 }, TW_FAST) end)
+        r.MouseLeave:Connect(function() tw(r, { BackgroundTransparency = 1 }, TW_FAST) end)
         if searchLabel and searchLabel ~= "" then
             allSearchRows[#allSearchRows + 1] = { row = r, label = searchLabel, isTouchHidden = isTouchHidden }
         end
@@ -1541,28 +1654,26 @@ function Starlight:CreateWindow(cfg)
             local hl = lbl(bd, ico .. tostring(ec.Name or "Button"), 13, THEME.Text, FONT_BOLD, Enum.TextXAlignment.Center)
             hl.Size = UDim2.fromScale(1, 1)
             local hit = new("TextButton", { Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, r)
-            if not _isMobile then
-                local bScale = new("UIScale", { Scale = 1 }, bd)
-                hit.MouseEnter:Connect(function()
-                    if styleMode == 1 then
-                        btnGradMain.Enabled = false; btnGradBright.Enabled = true
-                    else
-                        tw(bd, { BackgroundColor3 = Color3.fromRGB(33, 36, 42) }, TW_FAST)
-                        tw(st, { Transparency = 0.55 }, TW_FAST)
-                    end
-                end)
-                hit.MouseLeave:Connect(function()
-                    tw(bScale, { Scale = 1 }, TW_BACK)
-                    if styleMode == 1 then
-                        btnGradBright.Enabled = false; btnGradMain.Enabled = true
-                    else
-                        tw(bd, { BackgroundColor3 = Color3.fromRGB(27, 29, 34) }, TW_FAST)
-                        tw(st, { Transparency = 0.8 }, TW_FAST)
-                    end
-                end)
-                hit.MouseButton1Down:Connect(function() tw(bScale, { Scale = 0.96 }, TW_FAST) end)
-                hit.MouseButton1Up:Connect(function() tw(bScale, { Scale = 1 }, TW_BACK) end)
-            end
+            local bScale = new("UIScale", { Scale = 1 }, bd)
+            hit.MouseEnter:Connect(function()
+                if styleMode == 1 then
+                    btnGradMain.Enabled = false; btnGradBright.Enabled = true
+                else
+                    tw(bd, { BackgroundColor3 = Color3.fromRGB(33, 36, 42) }, TW_FAST)
+                    tw(st, { Transparency = 0.55 }, TW_FAST)
+                end
+            end)
+            hit.MouseLeave:Connect(function()
+                tw(bScale, { Scale = 1 }, TW_BACK)
+                if styleMode == 1 then
+                    btnGradBright.Enabled = false; btnGradMain.Enabled = true
+                else
+                    tw(bd, { BackgroundColor3 = Color3.fromRGB(27, 29, 34) }, TW_FAST)
+                    tw(st, { Transparency = 0.8 }, TW_FAST)
+                end
+            end)
+            hit.MouseButton1Down:Connect(function() tw(bScale, { Scale = 0.96 }, TW_FAST) end)
+            hit.MouseButton1Up:Connect(function() tw(bScale, { Scale = 1 }, TW_BACK) end)
             hit.MouseButton1Click:Connect(function()
                 if ec.Callback then ec.Callback() end
             end)
@@ -1762,7 +1873,7 @@ function Starlight:CreateWindow(cfg)
                     BorderSizePixel = 0,
                 }, r)
                 corner(box, 6)
-                local bStroke = stroke(box, Color3.new(1, 1, 1), 1.2, 0.35, true)
+                local bStroke = stroke(box, Color3.new(1, 1, 1), 1.2, 0.35)
                 local bGradMain = accentGrad(box, 45, false)
                 local bGradBright = accentGrad(box, 45, true)
                 bGradBright.Enabled = false
@@ -1776,29 +1887,25 @@ function Starlight:CreateWindow(cfg)
                     ImageColor3 = Color3.new(1, 1, 1),
                     ImageTransparency = 1,
                 }, box)
-                local chkScale = (not _isMobile) and new("UIScale", { Scale = 0.4 }, chkMark) or nil
-                local boxScale = (not _isMobile) and new("UIScale", { Scale = 1 }, box) or nil
-                if not _isMobile then
-                    r.MouseEnter:Connect(function()
-                        bGradMain.Enabled = false; bGradBright.Enabled = true
-                    end)
-                    r.MouseLeave:Connect(function()
-                        bGradBright.Enabled = false; bGradMain.Enabled = true
-                    end)
-                end
+                local chkScale = new("UIScale", { Scale = 0.4 }, chkMark)
+                local boxScale = new("UIScale", { Scale = 1 }, box)
+                r.MouseEnter:Connect(function()
+                    bGradMain.Enabled = false; bGradBright.Enabled = true
+                end)
+                r.MouseLeave:Connect(function()
+                    bGradBright.Enabled = false; bGradMain.Enabled = true
+                end)
                 setVisual = function(instant)
                     local info = instant and TweenInfo.new(0) or TW_UI
                     tw(box, { BackgroundTransparency = val and 0 or 0.9 }, info)
                     tw(bStroke, { Transparency = val and 0.1 or 0.55 }, info)
                     tw(chkMark, { ImageTransparency = val and 0 or 1 }, info)
-                    if chkScale and boxScale then
-                        if instant then
-                            chkScale.Scale = val and 1 or 0.4
-                        else
-                            tw(chkScale, { Scale = val and 1 or 0.4 }, val and TW_BACK or TW_FAST)
-                            boxScale.Scale = 0.86
-                            tw(boxScale, { Scale = 1 }, TW_BACK)
-                        end
+                    if instant then
+                        chkScale.Scale = val and 1 or 0.4
+                    else
+                        tw(chkScale, { Scale = val and 1 or 0.4 }, val and TW_BACK or TW_FAST)
+                        boxScale.Scale = 0.86
+                        tw(boxScale, { Scale = 1 }, TW_BACK)
                     end
                 end
             else
@@ -1821,7 +1928,7 @@ function Starlight:CreateWindow(cfg)
                     BorderSizePixel = 0,
                 }, r)
                 corner(sw, 10)
-                local swStroke = stroke(sw, THEME.SubText, 1.2, 0.35, true)
+                local swStroke = stroke(sw, THEME.SubText, 1.2, 0.35)
                 local swGrad = accentGrad(sw, 0, false)
                 local swStrokeGrad = accentGrad(swStroke, 0, true)
                 local knob = new("Frame", {
@@ -1837,11 +1944,10 @@ function Starlight:CreateWindow(cfg)
                     local info = instant and TweenInfo.new(0) or TW_UI
                     swGrad.Enabled = val
                     swStrokeGrad.Enabled = val
-                    local onCol = _isMobile and THEME.AccentSolid or Color3.new(1, 1, 1)
-                    tw(sw, { BackgroundTransparency = val and 0 or 1, BackgroundColor3 = val and onCol or THEME.SubText }, info)
-                    tw(swStroke, { Color = val and onCol or THEME.SubText, Transparency = val and 0.15 or 0.45 }, info)
-                    tw(swGlow, { BackgroundTransparency = (val and not _isMobile) and 0.82 or 1 }, info)
-                    if not instant and not _isMobile then
+                    tw(sw, { BackgroundTransparency = val and 0 or 1, BackgroundColor3 = val and Color3.new(1, 1, 1) or THEME.SubText }, info)
+                    tw(swStroke, { Color = val and Color3.new(1, 1, 1) or THEME.SubText, Transparency = val and 0.15 or 0.45 }, info)
+                    tw(swGlow, { BackgroundTransparency = val and 0.82 or 1 }, info)
+                    if not instant then
                         tw(knob, { Size = UDim2.fromOffset(19, 14) }, TweenInfo.new(0.09, Enum.EasingStyle.Quad, Enum.EasingDirection.Out))
                         task.delay(0.09, function()
                             if knob and knob.Parent then
@@ -2070,12 +2176,27 @@ function Starlight:CreateWindow(cfg)
             local hl = lbl(r, ec.Name or "Slider", 13, THEME.Text, FONT_MED)
             hl.Position = UDim2.fromOffset(tx, 0); hl.Size = UDim2.new(1, -(tx + 92), 0, 22)
 
+            local valWrap = new("Frame", {
+                BackgroundTransparency = 1,
+                AnchorPoint = Vector2.new(1, 0),
+                Position = UDim2.new(1, -4, 0, 2),
+                Size = UDim2.fromOffset(0, 18),
+                AutomaticSize = Enum.AutomaticSize.X,
+            }, r)
+            new("UIListLayout", {
+                FillDirection = Enum.FillDirection.Horizontal,
+                HorizontalAlignment = Enum.HorizontalAlignment.Right,
+                VerticalAlignment = Enum.VerticalAlignment.Center,
+                SortOrder = Enum.SortOrder.LayoutOrder,
+                Padding = UDim.new(0, 2),
+            }, valWrap)
             local valBox = new("TextBox", {
                 BackgroundTransparency = 1, Text = tostring(val), Font = FONT_BOLD, TextSize = 12,
                 TextColor3 = THEME.Text, ClearTextOnFocus = false, TextXAlignment = Enum.TextXAlignment.Right,
-                AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -4, 0, 2),
-                Size = UDim2.fromOffset(92, 18),
-            }, r)
+                Size = UDim2.fromOffset(0, 18), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 1,
+            }, valWrap)
+            local maxLbl = lbl(valWrap, suffix .. "/" .. tostring(mx), 12, THEME.DimText, FONT_REG, Enum.TextXAlignment.Left)
+            maxLbl.Size = UDim2.fromOffset(0, 18); maxLbl.AutomaticSize = Enum.AutomaticSize.X; maxLbl.LayoutOrder = 2
 
             local trackBg = new("Frame", {
                 BackgroundColor3 = THEME.ElemInset,
@@ -2091,18 +2212,15 @@ function Starlight:CreateWindow(cfg)
             }, trackBg)
             corner(fill, 3)
             accentGrad(fill, 0)
-            local knobHalo
-            if not _isMobile then
-                knobHalo = new("Frame", {
-                    AnchorPoint = Vector2.new(0.5, 0.5),
-                    Position = UDim2.fromScale(1, 0.5),
-                    Size = UDim2.fromOffset(18, 18),
-                    BackgroundColor3 = THEME.AccentSolid,
-                    BackgroundTransparency = 1,
-                    BorderSizePixel = 0,
-                }, fill)
-                corner(knobHalo, 9)
-            end
+            local knobHalo = new("Frame", {
+                AnchorPoint = Vector2.new(0.5, 0.5),
+                Position = UDim2.fromScale(1, 0.5),
+                Size = UDim2.fromOffset(18, 18),
+                BackgroundColor3 = THEME.AccentSolid,
+                BackgroundTransparency = 1,
+                BorderSizePixel = 0,
+            }, fill)
+            corner(knobHalo, 9)
             local knob = new("Frame", {
                 AnchorPoint = Vector2.new(0.5, 0.5),
                 Position = UDim2.fromScale(1, 0.5),
@@ -2112,16 +2230,14 @@ function Starlight:CreateWindow(cfg)
             }, fill)
             corner(knob, 6)
             local hit = new("TextButton", { Text = "", BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 20), Size = UDim2.new(1, 0, 0, 22) }, r)
-            if not _isMobile then
-                hit.MouseEnter:Connect(function()
-                    tw(knob, { Size = UDim2.fromOffset(14, 14) }, TW_BACK)
-                    if knobHalo then tw(knobHalo, { BackgroundTransparency = 0.78 }, TW_FAST) end
-                end)
-                hit.MouseLeave:Connect(function()
-                    tw(knob, { Size = UDim2.fromOffset(11, 11) }, TW_BACK)
-                    if knobHalo then tw(knobHalo, { BackgroundTransparency = 1 }, TW_FAST) end
-                end)
-            end
+            hit.MouseEnter:Connect(function()
+                tw(knob, { Size = UDim2.fromOffset(14, 14) }, TW_BACK)
+                tw(knobHalo, { BackgroundTransparency = 0.78 }, TW_FAST)
+            end)
+            hit.MouseLeave:Connect(function()
+                tw(knob, { Size = UDim2.fromOffset(11, 11) }, TW_BACK)
+                tw(knobHalo, { BackgroundTransparency = 1 }, TW_FAST)
+            end)
 
             local function snap(n)
                 local s = mn + math.floor((n - mn) / inc + 0.5) * inc
@@ -2131,12 +2247,9 @@ function Starlight:CreateWindow(cfg)
             local function paint(smooth)
                 local a = (mx > mn) and math.clamp((val - mn) / (mx - mn), 0, 1) or 0
                 if smooth then tw(fill, { Size = UDim2.fromScale(a, 1) }, TW_UI) else fill.Size = UDim2.fromScale(a, 1) end
-                valBox.Text = tostring(val) .. suffix .. "/" .. tostring(mx)
+                valBox.Text = tostring(val)
             end
             paint(false)
-            valBox.Focused:Connect(function()
-                valBox.Text = tostring(val)
-            end)
 
             local function setVal(n, fire, smooth)
                 local v = snap(n)
@@ -2804,7 +2917,6 @@ function Starlight:CreateWindow(cfg)
                 Visible = false,
             }, pagesHolder)
 
-            local layoutSyncs = {}
             local colFrames = {}
             for c = 1, cols do
                 local sf = new("ScrollingFrame", {
@@ -2819,29 +2931,16 @@ function Starlight:CreateWindow(cfg)
                 }, page)
                 local cl = new("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }, sf)
                 new("UIPadding", { PaddingTop = UDim.new(0, 2), PaddingBottom = UDim.new(0, 8), PaddingRight = UDim.new(0, 4) }, sf)
-                local function syncCol()
-                    if sf.Parent then
-                        sf.CanvasSize = UDim2.fromOffset(0, cl.AbsoluteContentSize.Y + 12)
-                    end
-                end
-                layoutSyncs[#layoutSyncs + 1] = syncCol
-                local clDirty = false
                 cl:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-                    if clDirty then return end
-                    clDirty = true
-                    task.defer(function()
-                        clDirty = false
-                        syncCol()
-                    end)
+                    sf.CanvasSize = UDim2.fromOffset(0, cl.AbsoluteContentSize.Y + 12)
                 end)
                 colFrames[c] = sf
                 allCols[#allCols + 1] = sf
             end
 
-            local T = { Active = false, btn = btn, bar = bar, txt = txt, txtGrad = txtGrad, ic = nil, page = page, section = secObj, layoutSyncs = layoutSyncs, Instances = { Button = btn, Page = page } }
+            local T = { Active = false, btn = btn, bar = bar, txt = txt, txtGrad = txtGrad, ic = nil, page = page, section = secObj, Instances = { Button = btn, Page = page } }
             allTabs[#allTabs + 1] = T
             allTabPages[#allTabPages + 1] = page
-            _pages[#_pages + 1] = page
             secObj.tabs[#secObj.tabs + 1] = T
 
             btn.MouseButton1Click:Connect(function()
@@ -2870,11 +2969,11 @@ function Starlight:CreateWindow(cfg)
                     BackgroundColor3 = THEME.Group,
                     BorderSizePixel = 0,
                     Size = UDim2.new(1, -2, 0, 44),
-                    ClipsDescendants = not _isMobile,
+                    ClipsDescendants = true,
                     LayoutOrder = gbOrd,
                 }, col)
                 corner(gb, 8)
-                stroke(gb, THEME.Stroke, 1, 0.84, true)
+                stroke(gb, THEME.Stroke, 1, 0.84)
 
                 local gbTitle = (gbCfg.IconChar and (tostring(gbCfg.IconChar) .. "  ") or "") .. tostring(gbCfg.Name or "")
                 local hdr = lbl(gb, gbTitle, 12, THEME.SubText, FONT_BOLD)
@@ -2895,23 +2994,12 @@ function Starlight:CreateWindow(cfg)
                 }, gb)
                 local bl = new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, body)
                 local lastH = -1
-                local function syncGb()
-                    if not (body.Parent and gb.Parent) then return end
+                bl:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
                     local h = math.floor(bl.AbsoluteContentSize.Y)
                     if h == lastH then return end
                     lastH = h
                     body.Size = UDim2.new(1, -16, 0, h)
                     gb.Size = UDim2.new(1, -2, 0, h + 42)
-                end
-                table.insert(layoutSyncs, 1, syncGb)
-                local blDirty = false
-                bl:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-                    if blDirty then return end
-                    blDirty = true
-                    task.defer(function()
-                        blDirty = false
-                        syncGb()
-                    end)
                 end)
 
                 local eOrd = 0
@@ -3087,13 +3175,11 @@ function Starlight:CreateWindow(cfg)
         task.defer(syncHomeLayout)
 
         local function makeGlowCard(parentCol, h, glowCol, order)
-            local card = new("Frame", { BackgroundColor3 = Color3.fromRGB(14, 15, 18), BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, h), LayoutOrder = order, ClipsDescendants = not _isMobile }, parentCol)
-            corner(card, 8); stroke(card, THEME.Stroke, 1, 0.78, true)
-            if not _isMobile then
-                local glow = new("Frame", { BackgroundColor3 = glowCol, BackgroundTransparency = 0.72, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1) }, card)
-                corner(glow, 8)
-                new("UIGradient", { Rotation = 135, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(0.65, 0.9), NumberSequenceKeypoint.new(1, 1) }) }, glow)
-            end
+            local card = new("Frame", { BackgroundColor3 = Color3.fromRGB(14, 15, 18), BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, h), LayoutOrder = order, ClipsDescendants = true }, parentCol)
+            corner(card, 8); stroke(card, THEME.Stroke, 1)
+            local glow = new("Frame", { BackgroundColor3 = glowCol, BackgroundTransparency = 0.72, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1) }, card)
+            corner(glow, 8)
+            new("UIGradient", { Rotation = 135, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(0.65, 0.9), NumberSequenceKeypoint.new(1, 1) }) }, glow)
             return card
         end
 
@@ -3160,8 +3246,8 @@ function Starlight:CreateWindow(cfg)
         -- Lightweight 1s updater (only when Home tab & MainWindow are visible)
         local startClock = os.clock()
         task.spawn(function()
-            while _alive do
-                if gui.Parent and mainWrap.Visible and page.Visible then
+            while _alive and gui.Parent do
+                if mainWrap.Visible and page.Visible then
                     tPlayers.Text = #Players:GetPlayers() .. " playing"
                     local sec = math.floor(os.clock() - startClock)
                     tTime.Text = string.format("%02d:%02d:%02d", math.floor(sec / 3600), math.floor((sec % 3600) / 60), sec % 60)
@@ -3176,7 +3262,6 @@ function Starlight:CreateWindow(cfg)
     end
 
     gui.Parent = parent
-    fitViewport(true)
     return Window
 end
 
