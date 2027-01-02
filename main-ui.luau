@@ -58,14 +58,19 @@ local ICONS = {
     Warning = "rbxassetid://129398364168201",
 }
 
-task.spawn(function()
-    pcall(function()
-        ContentProvider:PreloadAsync({
-            ICONS.Close, ICONS.Minimize, ICONS.Maximize, ICONS.Bell, ICONS.Search,
-            ICONS.Dropdown, ICONS.ColorPicker, ICONS.Mobile, ICONS.LoadingCircle, ICONS.Check,
-        })
+local _vp0 = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize
+local _isMobile = UserInputService.TouchEnabled and (not UserInputService.KeyboardEnabled or not UserInputService.MouseEnabled or (_vp0 and math.min(_vp0.X, _vp0.Y) < 900))
+
+if not _isMobile then
+    task.spawn(function()
+        pcall(function()
+            ContentProvider:PreloadAsync({
+                ICONS.Close, ICONS.Minimize, ICONS.Maximize, ICONS.Bell, ICONS.Search,
+                ICONS.Dropdown, ICONS.ColorPicker, ICONS.Mobile, ICONS.LoadingCircle, ICONS.Check,
+            })
+        end)
     end)
-end)
+end
 
 local function pickFont(preferred, fallback)
     local ok, f = pcall(function() return Enum.Font[preferred] end)
@@ -84,14 +89,14 @@ local TW_OPEN = TweenInfo.new(0.38, Enum.EasingStyle.Back, Enum.EasingDirection.
 local TW_BACK = TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 local TW_DRAG = TweenInfo.new(0.35, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out)
 
-local _isMobile = UserInputService.TouchEnabled and (not UserInputService.MouseEnabled or not UserInputService.KeyboardEnabled)
 local _noopTween = {
     Cancel = function() end,
     Completed = { Connect = function(_, fn) task.defer(fn) end },
 }
+local _dummyGrad = { Enabled = true, Destroy = function() end }
 
 local function tw(inst, props, info)
-    if not inst or not inst.Parent then return nil end
+    if typeof(inst) ~= "Instance" or not inst.Parent then return nil end
     if _isMobile then
         for k, v in pairs(props) do
             pcall(function() inst[k] = v end)
@@ -119,6 +124,15 @@ local function corner(parent, r)
 end
 
 local function stroke(parent, col, th, tr)
+    if _isMobile and parent and parent.Name ~= "MainWindow" and parent.Name ~= "DropdownPopup" and parent.Name ~= "ColorPickerPopup" then
+        return {
+            Color = col or THEME.Stroke,
+            Thickness = th or 1,
+            Transparency = (tr ~= nil) and tr or 0.78,
+            Enabled = true,
+            Destroy = function() end,
+        }
+    end
     return new("UIStroke", {
         Color = col or THEME.Stroke,
         Thickness = th or 1,
@@ -161,17 +175,17 @@ end
 
 local function accentGrad(parent, rot, brighter)
     if _isMobile then
-        if parent then
-            local c = brighter and THEME.AccentGlow or THEME.AccentSolid
+        if typeof(parent) == "Instance" then
+            local c = THEME.AccentSolid
             if parent:IsA("UIStroke") then
                 parent.Color = c
             elseif parent:IsA("ImageLabel") or parent:IsA("ImageButton") then
                 parent.ImageColor3 = c
-            elseif parent:IsA("GuiObject") then
+            elseif parent:IsA("Frame") or parent:IsA("TextButton") then
                 parent.BackgroundColor3 = c
             end
         end
-        return nil
+        return _dummyGrad
     end
     return new("UIGradient", {
         Color = brighter and THEME.AccentBrighter or THEME.AccentSeq,
@@ -2969,7 +2983,7 @@ function Starlight:CreateWindow(cfg)
                     BackgroundColor3 = THEME.Group,
                     BorderSizePixel = 0,
                     Size = UDim2.new(1, -2, 0, 44),
-                    ClipsDescendants = true,
+                    ClipsDescendants = not _isMobile,
                     LayoutOrder = gbOrd,
                 }, col)
                 corner(gb, 8)
