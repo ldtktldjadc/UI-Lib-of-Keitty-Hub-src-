@@ -635,7 +635,7 @@ function Starlight:CreateWindow(cfg)
     local notifCount = 0
     function Starlight:Notification(nCfg)
         nCfg = nCfg or {}
-        if not gui.Parent then return end
+        if not _alive then return end
         notifCount += 1
         local dur = tonumber(nCfg.Duration) or 3.5
 
@@ -1435,27 +1435,19 @@ function Starlight:CreateWindow(cfg)
         for _, t in ipairs(allTabs) do
             local on = (t == tab)
             t.Active = on
-            if _isMobile then
-                if on then
-                    t.page.Parent = pagesHolder
-                    t.page.Visible = true
-                    if t.layoutSyncs then
-                        task.defer(function()
-                            if t.Active and t.page.Parent then
-                                for _, fn in ipairs(t.layoutSyncs) do fn() end
-                            end
-                        end)
-                    end
-                else
-                    t.page.Visible = false
-                    t.page.Parent = nil
-                end
-            elseif on then
+            if on and not _isMobile then
                 t.page.Position = UDim2.fromOffset(slideX, 3)
                 t.page.Visible = true
                 tw(t.page, { Position = UDim2.fromOffset(0, 0) }, TW_UI)
             else
-                t.page.Visible = false
+                t.page.Visible = on
+                if on and t.layoutSyncs then
+                    task.defer(function()
+                        if t.Active then
+                            for _, fn in ipairs(t.layoutSyncs) do fn() end
+                        end
+                    end)
+                end
             end
             styleTab(t, on, false)
         end
@@ -2810,7 +2802,7 @@ function Starlight:CreateWindow(cfg)
                 BackgroundTransparency = 1,
                 Size = UDim2.fromScale(1, 1),
                 Visible = false,
-            }, _isMobile and nil or pagesHolder)
+            }, pagesHolder)
 
             local layoutSyncs = {}
             local colFrames = {}
@@ -2882,7 +2874,7 @@ function Starlight:CreateWindow(cfg)
                     LayoutOrder = gbOrd,
                 }, col)
                 corner(gb, 8)
-                stroke(gb, THEME.Stroke, 1, 0.84)
+                stroke(gb, THEME.Stroke, 1, 0.84, true)
 
                 local gbTitle = (gbCfg.IconChar and (tostring(gbCfg.IconChar) .. "  ") or "") .. tostring(gbCfg.Name or "")
                 local hdr = lbl(gb, gbTitle, 12, THEME.SubText, FONT_BOLD)
@@ -3168,8 +3160,8 @@ function Starlight:CreateWindow(cfg)
         -- Lightweight 1s updater (only when Home tab & MainWindow are visible)
         local startClock = os.clock()
         task.spawn(function()
-            while _alive and gui.Parent do
-                if mainWrap.Visible and page.Visible then
+            while _alive do
+                if gui.Parent and mainWrap.Visible and page.Visible then
                     tPlayers.Text = #Players:GetPlayers() .. " playing"
                     local sec = math.floor(os.clock() - startClock)
                     tTime.Text = string.format("%02d:%02d:%02d", math.floor(sec / 3600), math.floor((sec % 3600) / 60), sec % 60)
@@ -3184,6 +3176,7 @@ function Starlight:CreateWindow(cfg)
     end
 
     gui.Parent = parent
+    fitViewport(true)
     return Window
 end
 
