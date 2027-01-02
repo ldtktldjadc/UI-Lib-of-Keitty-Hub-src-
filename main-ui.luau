@@ -6,40 +6,79 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local Stats = game:GetService("Stats")
+local Lighting = game:GetService("Lighting")
+local RunService = game:GetService("RunService")
+local ContentProvider = game:GetService("ContentProvider")
 local CoreGui = game:GetService("CoreGui")
 
 local LP = Players.LocalPlayer
 
+-- Official Starlight Interface Suite color palette (exact RGB values from Nebula Softworks Themes.Starlight)
 local THEME = {
-    Sidebar = Color3.fromRGB(14, 15, 20),
-    Bg = Color3.fromRGB(11, 12, 16),
-    Topbar = Color3.fromRGB(15, 16, 22),
-    Group = Color3.fromRGB(18, 19, 25),
-    GroupHeader = Color3.fromRGB(15, 16, 21),
-    Elem = Color3.fromRGB(23, 25, 33),
-    ElemInset = Color3.fromRGB(13, 14, 19),
-    ElemHover = Color3.fromRGB(32, 35, 46),
-    Stroke = Color3.fromRGB(36, 39, 52),
-    StrokeHover = Color3.fromRGB(78, 84, 114),
-    Text = Color3.fromRGB(244, 246, 252),
-    SubText = Color3.fromRGB(156, 162, 180),
-    DimText = Color3.fromRGB(102, 108, 126),
+    Sidebar = Color3.fromRGB(27, 29, 33),
+    Bg = Color3.fromRGB(23, 25, 29),
+    Topbar = Color3.fromRGB(27, 29, 33),
+    Group = Color3.fromRGB(33, 36, 42),
+    GroupHeader = Color3.fromRGB(27, 29, 33),
+    Elem = Color3.fromRGB(27, 29, 34),
+    ElemInset = Color3.fromRGB(17, 19, 22),
+    ElemHover = Color3.fromRGB(33, 36, 42),
+    Stroke = Color3.fromRGB(117, 128, 149),
+    StrokeHover = Color3.fromRGB(150, 160, 185),
+    Text = Color3.fromRGB(255, 255, 255),
+    SubText = Color3.fromRGB(165, 165, 165),
+    SubHover = Color3.fromRGB(185, 185, 185),
+    DimText = Color3.fromRGB(95, 100, 112),
+    DarkFg = Color3.fromRGB(65, 69, 77),
+    DarkFgHover = Color3.fromRGB(85, 89, 97),
     AccentSeq = ColorSequence.new({
-        ColorSequenceKeypoint.new(0.0, Color3.fromRGB(196, 152, 255)),
-        ColorSequenceKeypoint.new(0.5, Color3.fromRGB(148, 178, 255)),
-        ColorSequenceKeypoint.new(1.0, Color3.fromRGB(112, 210, 245)),
+        ColorSequenceKeypoint.new(0.0, Color3.fromRGB(230, 186, 251)),
+        ColorSequenceKeypoint.new(0.5, Color3.fromRGB(161, 169, 225)),
+        ColorSequenceKeypoint.new(1.0, Color3.fromRGB(138, 201, 242)),
     }),
-    AccentSolid = Color3.fromRGB(162, 174, 250),
+    AccentBrighter = ColorSequence.new({
+        ColorSequenceKeypoint.new(0.0, Color3.fromRGB(241, 212, 251)),
+        ColorSequenceKeypoint.new(0.5, Color3.fromRGB(187, 192, 225)),
+        ColorSequenceKeypoint.new(1.0, Color3.fromRGB(195, 227, 242)),
+    }),
+    AccentSolid = Color3.fromRGB(161, 169, 225),
 }
+
+local ICONS = {
+    Close = "rbxassetid://16423157073",
+    Minimize = "rbxassetid://123097456061373",
+    Maximize = "rbxassetid://114684871091583",
+    Bell = "rbxassetid://6034304908",
+    Search = "rbxassetid://8445471332",
+    Dropdown = "rbxassetid://3926305904",
+    ColorPicker = "rbxassetid://6031625148",
+    Mobile = "rbxassetid://6031097229",
+    LoadingCircle = "rbxassetid://80990588449079",
+    Check = "rbxassetid://6031094680",
+    Warning = "rbxassetid://129398364168201",
+}
+
+task.spawn(function()
+    pcall(function()
+        ContentProvider:PreloadAsync({
+            ICONS.Close, ICONS.Minimize, ICONS.Maximize, ICONS.Bell, ICONS.Search,
+            ICONS.Dropdown, ICONS.ColorPicker, ICONS.Mobile, ICONS.LoadingCircle, ICONS.Check,
+        })
+    end)
+end)
 
 local FONT_REG = Enum.Font.Gotham
 local FONT_MED = Enum.Font.GothamMedium
 local FONT_BOLD = Enum.Font.GothamBold
 
-local TW_UI = TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-local TW_FAST = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-local TW_WIN = TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-local TW_DRAG = TweenInfo.new(0.28, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out)
+-- Official Starlight easing curves (Exponential Out & Back Out)
+local TW_UI = TweenInfo.new(0.35, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out)
+local TW_FAST = TweenInfo.new(0.22, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out)
+local TW_WIN = TweenInfo.new(0.55, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out)
+local TW_MORPH = TweenInfo.new(0.85, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out)
+local TW_OPEN = TweenInfo.new(0.38, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+local TW_BACK = TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+local TW_DRAG = TweenInfo.new(0.35, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out)
 
 local function tw(inst, props, info)
     if not inst or not inst.Parent then return nil end
@@ -63,10 +102,11 @@ local function corner(parent, r)
     return new("UICorner", { CornerRadius = UDim.new(0, r or 6) }, parent)
 end
 
-local function stroke(parent, col, th)
+local function stroke(parent, col, th, tr)
     return new("UIStroke", {
         Color = col or THEME.Stroke,
         Thickness = th or 1,
+        Transparency = (tr ~= nil) and tr or 0.78,
         ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
     }, parent)
 end
@@ -142,9 +182,9 @@ local function fadeShadow(shadowHolder, show, info)
     end
 end
 
-local function accentGrad(parent, rot)
+local function accentGrad(parent, rot, brighter)
     return new("UIGradient", {
-        Color = THEME.AccentSeq,
+        Color = brighter and THEME.AccentBrighter or THEME.AccentSeq,
         Rotation = rot or 0,
     }, parent)
 end
@@ -204,6 +244,7 @@ local Starlight = {
 
 local _conns = {}
 local _alive = false
+local _blurFx = nil
 local function track(c)
     if c then _conns[#_conns + 1] = c end
     return c
@@ -218,6 +259,15 @@ function Starlight:Destroy()
             c:Disconnect()
         end
     end
+    if _blurFx and _blurFx.Parent then
+        pcall(function() _blurFx:Destroy() end)
+    end
+    _blurFx = nil
+    pcall(function()
+        for _, ch in ipairs(Lighting:GetChildren()) do
+            if ch:IsA("BlurEffect") and ch.Name == "StarlightCustom_Blur" then ch:Destroy() end
+        end
+    end)
     if self.Instance and self.Instance.Parent then
         self.Instance:Destroy()
     end
@@ -248,11 +298,28 @@ function Starlight:CreateWindow(cfg)
     Starlight.Minimized = false
     Starlight.Maximized = false
 
-    local baseW = 520
+    local baseW = 580
     local baseH = 680
     if typeof(cfg.DefaultSize) == "UDim2" and cfg.DefaultSize.X.Offset > 0 then
         baseW = cfg.DefaultSize.X.Offset
         baseH = cfg.DefaultSize.Y.Offset
+    end
+
+    -- Background BlurEffect while UI is open
+    pcall(function()
+        for _, ch in ipairs(Lighting:GetChildren()) do
+            if ch:IsA("BlurEffect") and ch.Name == "StarlightCustom_Blur" then ch:Destroy() end
+        end
+        _blurFx = Instance.new("BlurEffect")
+        _blurFx.Name = "StarlightCustom_Blur"
+        _blurFx.Size = 0
+        _blurFx.Enabled = true
+        _blurFx.Parent = Lighting
+    end)
+    local function setBlur(open)
+        if _blurFx and _blurFx.Parent then
+            tw(_blurFx, { Size = open and 16 or 0 }, TW_WIN)
+        end
     end
 
     -- Outer shadow wrapper + MainWindow
@@ -273,48 +340,156 @@ function Starlight:CreateWindow(cfg)
         ZIndex = 2,
     }, mainWrap)
     corner(main, 12)
-    local mainStroke = stroke(main, Color3.fromRGB(48, 52, 70), 1)
-    new("UIGradient", {
-        Rotation = 90,
-        Color = ColorSequence.new({
-            ColorSequenceKeypoint.new(0, Color3.fromRGB(130, 138, 185)),
-            ColorSequenceKeypoint.new(0.35, Color3.fromRGB(44, 48, 64)),
-            ColorSequenceKeypoint.new(1, Color3.fromRGB(28, 30, 40)),
-        }),
-    }, mainStroke)
-    -- Subtle Starlight top accent sheen line
-    local topAccentLine = new("Frame", {
-        Name = "TopAccentLine",
-        Size = UDim2.new(1, 0, 0, 2),
-        Position = UDim2.fromOffset(0, 0),
-        BackgroundColor3 = Color3.new(1, 1, 1),
-        BackgroundTransparency = 0.25,
-        BorderSizePixel = 0,
-        ZIndex = 12,
-    }, main)
-    accentGrad(topAccentLine, 0)
+    -- Official Starlight mainWindow outer stroke with Accents.Brighter gradient
+    local mainStroke = stroke(main, Color3.new(1, 1, 1), 1, 0.58)
+    local mainStrokeGrad = accentGrad(mainStroke, 45, true)
     Starlight.Window = { Instance = mainWrap }
 
-    -- Lightweight fade veil inside MainWindow (avoids heavy CanvasGroup on mobile)
+    -- Official Starlight "New Loading Screen" morph animation (compact card -> avatar pop -> morph into full UI)
     local fadeVeil = new("Frame", {
-        Name = "FadeVeil",
-        BackgroundColor3 = THEME.Bg,
+        Name = "NewLoadingScreen",
+        BackgroundColor3 = THEME.Topbar,
         BackgroundTransparency = 0,
         BorderSizePixel = 0,
         Size = UDim2.fromScale(1, 1),
         ZIndex = 90,
         Visible = true,
     }, main)
-    corner(fadeVeil, 8)
+    corner(fadeVeil, 12)
+
+    local loadContent = new("Frame", {
+        BackgroundTransparency = 1,
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.fromScale(0.5, 0.5),
+        Size = UDim2.fromOffset(330, 86),
+        ZIndex = 91,
+    }, fadeVeil)
+    local loadIconWrap = new("Frame", {
+        BackgroundTransparency = 1,
+        AnchorPoint = Vector2.new(0, 0.5),
+        Position = UDim2.new(0, 0, 0.5, 0),
+        Size = UDim2.fromOffset(74, 74),
+        ZIndex = 91,
+    }, loadContent)
+    local loadAvatar = new("ImageLabel", {
+        BackgroundColor3 = THEME.Group,
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.fromScale(0.5, 0.5),
+        Size = UDim2.fromOffset(42, 42),
+        Image = "",
+        ImageTransparency = 1,
+        ZIndex = 92,
+    }, loadIconWrap)
+    corner(loadAvatar, 36)
+    local loadRing = new("ImageLabel", {
+        BackgroundTransparency = 1,
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.fromScale(0.5, 0.5),
+        Size = UDim2.fromOffset(66, 66),
+        Image = ICONS.LoadingCircle,
+        ImageColor3 = Color3.new(1, 1, 1),
+        ImageTransparency = 1,
+        ZIndex = 93,
+    }, loadIconWrap)
+    accentGrad(loadRing, 45, true)
+
+    local loadTextWrap = new("Frame", {
+        BackgroundTransparency = 1,
+        AnchorPoint = Vector2.new(0, 0.5),
+        Position = UDim2.new(0, 86, 0.5, 0),
+        Size = UDim2.new(1, -86, 0, 56),
+        ClipsDescendants = true,
+        ZIndex = 91,
+    }, loadContent)
+    local loadTitle = lbl(loadTextWrap, cfg.Name or "KeittyHub", 18, THEME.Text, FONT_BOLD)
+    loadTitle.Position = UDim2.fromOffset(0, 4)
+    loadTitle.Size = UDim2.new(1, 0, 0, 24)
+    loadTitle.TextTransparency = 1
+    loadTitle.ZIndex = 92
+    local loadPlayerName = lbl(loadTextWrap, LP.DisplayName, 18, THEME.Text, FONT_BOLD)
+    loadPlayerName.Position = UDim2.fromOffset(0, 32)
+    loadPlayerName.Size = UDim2.new(1, 0, 0, 24)
+    loadPlayerName.TextTransparency = 1
+    loadPlayerName.ZIndex = 92
+    accentGrad(loadPlayerName, 0, true)
+    local loadSub = lbl(loadTextWrap, "Loading Interface...", 12, THEME.SubText, FONT_MED)
+    loadSub.Position = UDim2.fromOffset(0, 30)
+    loadSub.Size = UDim2.new(1, 0, 0, 18)
+    loadSub.TextTransparency = 1
+    loadSub.ZIndex = 92
+    local loadVer = lbl(fadeVeil, tostring(cfg.Subtitle or "Starlight") .. "  •  V2", 11, THEME.SubText, FONT_MED, Enum.TextXAlignment.Center)
+    loadVer.AnchorPoint = Vector2.new(0.5, 1)
+    loadVer.Position = UDim2.new(0.5, 0, 1, -14)
+    loadVer.Size = UDim2.new(1, -24, 0, 16)
+    loadVer.TextTransparency = 1
+    loadVer.ZIndex = 92
+
+    task.spawn(function()
+        local ok, url = pcall(function()
+            return Players:GetUserThumbnailAsync(LP.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size352x352)
+        end)
+        if ok and url and loadAvatar.Parent then loadAvatar.Image = url end
+    end)
+
+    mainScale.Scale = 0.92
     task.defer(function()
-        tw(mainScale, { Scale = 1 }, TW_WIN)
+        setBlur(true)
+        local finalSize = mainWrap.Size
+        local finalPos = mainWrap.Position
+        local vp = getViewport()
+        local iy = getInsetY()
+        local compactW = math.min(440, finalSize.X.Offset)
+        local compactH = math.min(240, finalSize.Y.Offset)
+        mainWrap.Size = UDim2.fromOffset(compactW, compactH)
+        mainWrap.Position = UDim2.fromOffset(math.floor((vp.X - compactW) * 0.5), math.floor(iy + (vp.Y - iy - compactH) * 0.5))
+
+        fadeShadow(mainShadow, true, TW_WIN)
+        tw(mainScale, { Scale = 1 }, TW_OPEN)
+        tw(loadVer, { TextTransparency = 0.35 }, TW_UI)
+        task.wait(0.06)
+        tw(loadRing, { ImageTransparency = 0 }, TW_WIN)
+        tw(loadTitle, { TextTransparency = 0 }, TW_WIN)
+        task.wait(0.05)
+        tw(loadSub, { TextTransparency = 0 }, TW_WIN)
+        tw(loadRing, { Rotation = 450 }, TweenInfo.new(1.15, Enum.EasingStyle.Back, Enum.EasingDirection.Out))
+
+        task.wait(0.58)
+        if not fadeVeil.Parent then return end
+        loadSub.Text = "Welcome back!"
+        tw(loadTitle, { TextTransparency = 1, Position = UDim2.fromOffset(0, -18) }, TW_UI)
+        tw(loadPlayerName, { TextTransparency = 0, Position = UDim2.fromOffset(0, 4) }, TW_WIN)
+        tw(loadRing, { ImageTransparency = 1 }, TW_FAST)
+        tw(loadAvatar, { ImageTransparency = 0, BackgroundTransparency = 0, Size = UDim2.fromOffset(60, 60) }, TweenInfo.new(0.55, Enum.EasingStyle.Back, Enum.EasingDirection.Out))
+
+        task.wait(0.55)
+        if not fadeVeil.Parent then return end
+        -- Morph compact loading card smoothly into full Starlight window
+        tw(mainWrap, { Size = finalSize, Position = finalPos }, TW_MORPH)
+        tw(loadAvatar, { Size = UDim2.fromOffset(74, 74), ImageTransparency = 1, BackgroundTransparency = 1 }, TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.In))
+        tw(loadPlayerName, { Position = UDim2.fromOffset(0, 28), TextTransparency = 1 }, TW_UI)
+        tw(loadSub, { TextTransparency = 1 }, TW_FAST)
+        tw(loadVer, { TextTransparency = 1 }, TW_FAST)
+        task.wait(0.28)
+        if not fadeVeil.Parent then return end
         local t = tw(fadeVeil, { BackgroundTransparency = 1 }, TW_WIN)
         if t then
             t.Completed:Connect(function()
-                if not Starlight.Minimized and fadeVeil.Parent then fadeVeil.Visible = false end
+                if not Starlight.Minimized and fadeVeil.Parent then
+                    fadeVeil.Visible = false
+                    loadContent.Visible = false
+                    loadVer.Visible = false
+                end
             end)
         end
     end)
+
+    -- Subtle living gradient rotation on outer window stroke (authentic Starlight polish)
+    track(RunService.RenderStepped:Connect(function(dt)
+        if not mainWrap.Visible then return end
+        mainStrokeGrad.Rotation = (mainStrokeGrad.Rotation + dt * 18) % 360
+    end))
 
     local popupOverlay = new("Frame", {
         Name = "PopupOverlay",
@@ -341,22 +516,21 @@ function Starlight:CreateWindow(cfg)
         Size = UDim2.new(1, 0, 0, 1),
     }, topbar)
 
-    local brandIcon = new("TextLabel", {
+    local brandIcon = new("ImageLabel", {
         BackgroundTransparency = 1,
-        Text = "✦",
-        Font = FONT_BOLD,
-        TextSize = 18,
-        TextColor3 = Color3.new(1, 1, 1),
-        Position = UDim2.fromOffset(10, 0),
-        Size = UDim2.fromOffset(22, 44),
+        AnchorPoint = Vector2.new(0, 0.5),
+        Position = UDim2.new(0, 12, 0.5, 0),
+        Size = UDim2.fromOffset(20, 20),
+        Image = ICONS.LoadingCircle,
+        ImageColor3 = Color3.new(1, 1, 1),
     }, topbar)
-    accentGrad(brandIcon, 45)
+    accentGrad(brandIcon, 45, true)
     local brandTitle = lbl(topbar, cfg.Name or "KeittyHub", 14, THEME.Text, FONT_BOLD)
-    brandTitle.Position = UDim2.fromOffset(34, 5)
-    brandTitle.Size = UDim2.new(1, -176, 0, 18)
-    local subLbl = lbl(topbar, cfg.Subtitle or "Prerelease", 10, THEME.SubText, FONT_MED)
-    subLbl.Position = UDim2.fromOffset(34, 23)
-    subLbl.Size = UDim2.new(1, -176, 0, 14)
+    brandTitle.Position = UDim2.fromOffset(40, 6)
+    brandTitle.Size = UDim2.new(1, -196, 0, 17)
+    local subLbl = lbl(topbar, cfg.Subtitle or "Prerelease", 11, THEME.SubText, FONT_REG)
+    subLbl.Position = UDim2.fromOffset(40, 23)
+    subLbl.Size = UDim2.new(1, -196, 0, 14)
 
     -- 2-Tier Starlight V2 Navigation Bar (Row 1: Segmented Pill Categories, Row 2: Clean Sub-Tabs)
     local sidebar = new("Frame", {
@@ -480,80 +654,62 @@ function Starlight:CreateWindow(cfg)
         end
     end)
 
-    local function makeCtrlBtn(sym, xOff, hoverBg)
-        local b = new("TextButton", {
-            Text = sym,
-            Font = FONT_BOLD,
-            TextSize = 14,
-            TextColor3 = THEME.SubText,
-            AutoButtonColor = false,
-            AnchorPoint = Vector2.new(1, 0.5),
-            Position = UDim2.new(1, xOff, 0.5, 0),
-            Size = UDim2.fromOffset(22, 22),
-            BackgroundColor3 = THEME.Elem,
-            BackgroundTransparency = 1,
-            BorderSizePixel = 0,
-        }, topbar)
-        corner(b, 6)
-        b.MouseEnter:Connect(function()
-            tw(b, { BackgroundTransparency = 0, BackgroundColor3 = hoverBg or THEME.ElemHover, TextColor3 = THEME.Text }, TW_FAST)
-        end)
-        b.MouseLeave:Connect(function()
-            tw(b, { BackgroundTransparency = 1, TextColor3 = THEME.SubText }, TW_FAST)
-        end)
-        return b
-    end
-    local function makeImgCtrlBtn(assetId, xOff)
+    local function makeImgCtrlBtn(assetId, xOff, hoverBg, iconSz)
         local b = new("TextButton", {
             Text = "",
             AutoButtonColor = false,
             AnchorPoint = Vector2.new(1, 0.5),
             Position = UDim2.new(1, xOff, 0.5, 0),
-            Size = UDim2.fromOffset(22, 22),
-            BackgroundColor3 = THEME.Elem,
+            Size = UDim2.fromOffset(24, 24),
+            BackgroundColor3 = hoverBg or THEME.DarkFg,
             BackgroundTransparency = 1,
             BorderSizePixel = 0,
         }, topbar)
         corner(b, 6)
+        local bScale = new("UIScale", { Scale = 1 }, b)
         local img = new("ImageLabel", {
             BackgroundTransparency = 1,
             AnchorPoint = Vector2.new(0.5, 0.5),
             Position = UDim2.fromScale(0.5, 0.5),
-            Size = UDim2.fromOffset(14, 14),
+            Size = UDim2.fromOffset(iconSz or 14, iconSz or 14),
             Image = assetId,
             ImageColor3 = THEME.SubText,
         }, b)
         b.MouseEnter:Connect(function()
-            tw(b, { BackgroundTransparency = 0, BackgroundColor3 = THEME.ElemHover }, TW_FAST)
+            tw(b, { BackgroundTransparency = hoverBg and 0.15 or 0.45 }, TW_FAST)
             tw(img, { ImageColor3 = THEME.Text }, TW_FAST)
+            tw(bScale, { Scale = 1.06 }, TW_BACK)
         end)
         b.MouseLeave:Connect(function()
             tw(b, { BackgroundTransparency = 1 }, TW_FAST)
             tw(img, { ImageColor3 = THEME.SubText }, TW_FAST)
+            tw(bScale, { Scale = 1 }, TW_BACK)
         end)
+        b.MouseButton1Down:Connect(function() tw(bScale, { Scale = 0.9 }, TW_FAST) end)
+        b.MouseButton1Up:Connect(function() tw(bScale, { Scale = 1.06 }, TW_BACK) end)
         return b
     end
-    local btnClose = makeCtrlBtn("×", -10, Color3.fromRGB(185, 55, 65))
-    local btnMax = makeCtrlBtn("□", -36, THEME.ElemHover)
-    local btnMin = makeCtrlBtn("–", -62, THEME.ElemHover)
-    local btnBell = makeImgCtrlBtn("rbxassetid://6034304908", -90)
-    local btnSearch = makeImgCtrlBtn("rbxassetid://6031154871", -116)
+    local btnClose = makeImgCtrlBtn(ICONS.Close, -10, Color3.fromRGB(205, 60, 72), 13)
+    local btnMax = makeImgCtrlBtn(ICONS.Maximize, -38, nil, 13)
+    local btnMin = makeImgCtrlBtn(ICONS.Minimize, -66, nil, 13)
+    local btnBell = makeImgCtrlBtn(ICONS.Bell, -98, nil, 14)
+    local btnSearch = makeImgCtrlBtn(ICONS.Search, -126, nil, 14)
 
     local searchWrap = new("Frame", {
         AnchorPoint = Vector2.new(1, 0.5),
-        Position = UDim2.new(1, -142, 0.5, 0),
-        Size = UDim2.fromOffset(0, 24),
-        BackgroundColor3 = THEME.Elem,
+        Position = UDim2.new(1, -154, 0.5, 0),
+        Size = UDim2.fromOffset(0, 26),
+        BackgroundColor3 = THEME.ElemInset,
         BorderSizePixel = 0,
         ClipsDescendants = true,
         Visible = false,
     }, topbar)
-    corner(searchWrap, 6)
-    stroke(searchWrap, THEME.StrokeHover, 1)
+    corner(searchWrap, 7)
+    stroke(searchWrap, THEME.Stroke, 1, 0.65)
     local searchBox = new("TextBox", {
         BackgroundTransparency = 1,
-        Position = UDim2.fromOffset(8, 0),
-        Size = UDim2.new(1, -16, 1, 0),
+        Position = UDim2.fromOffset(10, 0),
+        Size = UDim2.new(1, -20, 1, 0),
         Font = FONT_MED,
         TextSize = 12,
         TextColor3 = THEME.Text,
@@ -564,25 +720,31 @@ function Starlight:CreateWindow(cfg)
         ClearTextOnFocus = false,
     }, searchWrap)
 
-    -- Bottom pill drag handle (authentic Starlight V2 touch)
+    -- Official Starlight Bottom Drag Pill (Back Out taptic feel)
     local dragPill = new("TextButton", {
         Name = "DragPill",
         Text = "",
         AutoButtonColor = false,
         AnchorPoint = Vector2.new(0.5, 0),
-        Position = UDim2.new(0.5, 0, 1, 8),
-        Size = UDim2.fromOffset(108, 5),
-        BackgroundColor3 = Color3.fromRGB(220, 225, 240),
-        BackgroundTransparency = 0.55,
+        Position = UDim2.new(0.5, 0, 1, 10),
+        Size = UDim2.fromOffset(100, 4),
+        BackgroundColor3 = THEME.Text,
+        BackgroundTransparency = 0.7,
         BorderSizePixel = 0,
         ZIndex = 5,
     }, mainWrap)
-    corner(dragPill, 3)
+    corner(dragPill, 4)
     dragPill.MouseEnter:Connect(function()
-        tw(dragPill, { Size = UDim2.fromOffset(136, 6), BackgroundTransparency = 0.15 }, TW_FAST)
+        tw(dragPill, { Size = UDim2.fromOffset(122, 4), BackgroundTransparency = 0.45 }, TW_BACK)
     end)
     dragPill.MouseLeave:Connect(function()
-        tw(dragPill, { Size = UDim2.fromOffset(108, 5), BackgroundTransparency = 0.55 }, TW_FAST)
+        tw(dragPill, { Size = UDim2.fromOffset(100, 4), BackgroundTransparency = 0.7 }, TW_BACK)
+    end)
+    dragPill.MouseButton1Down:Connect(function()
+        tw(dragPill, { Size = UDim2.fromOffset(110, 4), BackgroundTransparency = 0 }, TW_BACK)
+    end)
+    dragPill.MouseButton1Up:Connect(function()
+        tw(dragPill, { Size = UDim2.fromOffset(100, 4), BackgroundTransparency = 0.7 }, TW_BACK)
     end)
 
     -- Notification container (bottom-right)
@@ -640,14 +802,28 @@ function Starlight:CreateWindow(cfg)
         local t1 = lbl(card, nCfg.Title or "Notification", 13, THEME.Text, FONT_BOLD)
         t1.Position = UDim2.fromOffset(12, 8); t1.Size = UDim2.new(1, -20, 0, 18); t1.ZIndex = 142
         local t2 = lbl(card, nCfg.Content or "", 11, THEME.SubText, FONT_REG)
-        t2.Position = UDim2.fromOffset(12, 27); t2.Size = UDim2.new(1, -20, 0, 24); t2.ZIndex = 142
+        t2.Position = UDim2.fromOffset(12, 27); t2.Size = UDim2.new(1, -20, 0, 22); t2.ZIndex = 142
 
-        tw(nScale, { Scale = 1 }, TW_UI)
+        -- Animated duration progress bar
+        local prog = new("Frame", {
+            AnchorPoint = Vector2.new(0, 1),
+            Position = UDim2.new(0, 3, 1, 0),
+            Size = UDim2.new(1, -3, 0, 2),
+            BackgroundColor3 = Color3.new(1, 1, 1),
+            BorderSizePixel = 0,
+            ZIndex = 143,
+        }, card)
+        accentGrad(prog, 0)
+        tw(prog, { Size = UDim2.new(0, 0, 0, 2) }, TweenInfo.new(dur, Enum.EasingStyle.Linear))
+
+        card.Position = UDim2.fromOffset(48, 0)
+        tw(card, { Position = UDim2.fromOffset(0, 0) }, TW_OPEN)
+        tw(nScale, { Scale = 1 }, TW_OPEN)
         task.delay(dur, function()
             if not cardWrap.Parent then return end
-            tw(nScale, { Scale = 0.9 }, TW_FAST)
+            tw(nScale, { Scale = 0.88 }, TW_FAST)
+            tw(card, { Position = UDim2.fromOffset(48, 0), BackgroundTransparency = 1 }, TW_FAST)
             local t = tw(cardWrap, { Size = UDim2.fromOffset(264, 0) }, TW_FAST)
-            tw(card, { BackgroundTransparency = 1 }, TW_FAST)
             if t then t.Completed:Connect(function() if cardWrap.Parent then cardWrap:Destroy() end end) else cardWrap:Destroy() end
         end)
     end
@@ -668,14 +844,11 @@ function Starlight:CreateWindow(cfg)
         Size = UDim2.new(1, -16, 1, -162),
     }, main)
 
-    -- Mobile floating pill toggle (always usable on touch, or when minimized)
+    -- Mobile floating pill toggle (official Starlight icon)
     local mobileBtn = new("TextButton", {
         Name = "MobileToggle",
-        Text = "✦",
-        Font = FONT_BOLD,
-        TextSize = 20,
-        TextColor3 = THEME.Text,
-        BackgroundColor3 = THEME.Sidebar,
+        Text = "",
+        BackgroundColor3 = THEME.Bg,
         Size = UDim2.fromOffset(44, 44),
         Position = UDim2.new(0, 12, 0.5, -22),
         Visible = isTouch,
@@ -683,8 +856,18 @@ function Starlight:CreateWindow(cfg)
         ZIndex = 70,
     }, gui)
     corner(mobileBtn, 22)
-    local mobStroke = stroke(mobileBtn, Color3.new(1, 1, 1), 1.5)
-    accentGrad(mobStroke, 45)
+    local mobStroke = stroke(mobileBtn, Color3.new(1, 1, 1), 1.2, 0.35)
+    accentGrad(mobStroke, 45, true)
+    local mobIcon = new("ImageLabel", {
+        BackgroundTransparency = 1,
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.fromScale(0.5, 0.5),
+        Size = UDim2.fromOffset(22, 22),
+        Image = ICONS.Mobile,
+        ImageColor3 = THEME.Text,
+        ZIndex = 71,
+    }, mobileBtn)
+    accentGrad(mobIcon, 45, true)
     addShadow(mobileBtn, 69, 0.72)
 
     local allCols = {}
@@ -1047,11 +1230,12 @@ function Starlight:CreateWindow(cfg)
         closeDd(true)
         cpPop.Visible = false
         if h then
+            setBlur(false)
             fadeVeil.BackgroundTransparency = 1
             fadeVeil.Visible = true
             tw(fadeVeil, { BackgroundTransparency = 0 }, TW_WIN)
             fadeShadow(mainShadow, false, TW_WIN)
-            local t = tw(mainScale, { Scale = 0.93 }, TW_WIN)
+            local t = tw(mainScale, { Scale = 0.9 }, TW_WIN)
             t.Completed:Connect(function()
                 if Starlight.Minimized then
                     mainWrap.Visible = false
@@ -1061,13 +1245,14 @@ function Starlight:CreateWindow(cfg)
             end)
         else
             mainWrap.Visible = true
+            setBlur(true)
             if not isTouch then mobileBtn.Visible = false end
-            mainScale.Scale = 0.93
+            mainScale.Scale = 0.88
             fadeVeil.BackgroundTransparency = 0
             fadeVeil.Visible = true
             fadeShadow(mainShadow, true, TW_WIN)
             tw(fadeVeil, { BackgroundTransparency = 1 }, TW_WIN)
-            local t = tw(mainScale, { Scale = 1 }, TW_WIN)
+            local t = tw(mainScale, { Scale = 1 }, TW_OPEN)
             t.Completed:Connect(function()
                 if not Starlight.Minimized and fadeVeil.Parent then fadeVeil.Visible = false end
                 busyMin = false
@@ -1364,8 +1549,9 @@ function Starlight:CreateWindow(cfg)
 
     local function styleTab(tab, on, instant)
         local info = instant and TweenInfo.new(0) or TW_UI
-        tw(tab.btn, { BackgroundTransparency = on and 0.12 or 1 }, info)
+        tw(tab.btn, { BackgroundTransparency = on and 0.48 or 1 }, info)
         tw(tab.txt, { TextColor3 = on and THEME.Text or THEME.SubText }, info)
+        if tab.txtGrad then tab.txtGrad.Enabled = on end
         tw(tab.bar, { BackgroundTransparency = on and 0 or 1, Size = UDim2.new(on and 0.65 or 0, 0, 0, 2) }, info)
         if tab.ic then
             tw(tab.ic, { TextColor3 = on and THEME.AccentSolid or THEME.SubText }, info)
@@ -1374,6 +1560,9 @@ function Starlight:CreateWindow(cfg)
 
     local function selectTab(tab)
         if activeTab == tab then return end
+        local oldIdx = activeTab and table.find(allTabs, activeTab) or 0
+        local newIdx = table.find(allTabs, tab) or 0
+        local slideX = (oldIdx > 0 and newIdx < oldIdx) and -16 or 16
         closeDd(true)
         cpPop.Visible = false
         activeTab = tab
@@ -1381,7 +1570,7 @@ function Starlight:CreateWindow(cfg)
             local on = (t == tab)
             t.Active = on
             if on then
-                t.page.Position = UDim2.fromOffset(0, 8)
+                t.page.Position = UDim2.fromOffset(slideX, 4)
                 t.page.Visible = true
                 tw(t.page, { Position = UDim2.fromOffset(0, 0) }, TW_UI)
             else
@@ -1461,14 +1650,17 @@ function Starlight:CreateWindow(cfg)
             r.Name = "BTN_" .. tostring(eidx or ec.Name)
             local bd = new("Frame", {
                 Size = UDim2.fromScale(1, 1),
-                BackgroundColor3 = (styleMode == 1) and Color3.new(1, 1, 1) or THEME.Elem,
+                BackgroundColor3 = (styleMode == 1) and Color3.new(1, 1, 1) or Color3.fromRGB(27, 29, 34),
                 BorderSizePixel = 0,
             }, r)
-            corner(bd, 6)
-            local st = stroke(bd, (styleMode == 1) and Color3.new(1, 1, 1) or THEME.Stroke, 1)
+            corner(bd, 7)
+            local st = stroke(bd, (styleMode == 1) and Color3.new(1, 1, 1) or THEME.Stroke, 1, (styleMode == 1) and 0.4 or 0.8)
+            local btnGradMain, btnGradBright
             if styleMode == 1 then
-                accentGrad(bd, 0)
-                accentGrad(st, 0)
+                btnGradMain = accentGrad(bd, 0, false)
+                btnGradBright = accentGrad(bd, 0, true)
+                btnGradBright.Enabled = false
+                accentGrad(st, 0, true)
             end
             local ico = ec.IconChar and (tostring(ec.IconChar) .. "  ") or ""
             local hl = lbl(bd, ico .. tostring(ec.Name or "Button"), 13, THEME.Text, FONT_BOLD, Enum.TextXAlignment.Center)
@@ -1476,16 +1668,24 @@ function Starlight:CreateWindow(cfg)
             local hit = new("TextButton", { Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, r)
             local bScale = new("UIScale", { Scale = 1 }, bd)
             hit.MouseEnter:Connect(function()
-                if styleMode == 1 then tw(bd, { BackgroundTransparency = 0.12 }, TW_FAST)
-                else tw(bd, { BackgroundColor3 = THEME.ElemHover }, TW_FAST); tw(st, { Color = THEME.StrokeHover }, TW_FAST) end
+                if styleMode == 1 then
+                    btnGradMain.Enabled = false; btnGradBright.Enabled = true
+                else
+                    tw(bd, { BackgroundColor3 = Color3.fromRGB(33, 36, 42) }, TW_FAST)
+                    tw(st, { Transparency = 0.55 }, TW_FAST)
+                end
             end)
             hit.MouseLeave:Connect(function()
-                tw(bScale, { Scale = 1 }, TW_FAST)
-                if styleMode == 1 then tw(bd, { BackgroundTransparency = 0 }, TW_FAST)
-                else tw(bd, { BackgroundColor3 = THEME.Elem }, TW_FAST); tw(st, { Color = THEME.Stroke }, TW_FAST) end
+                tw(bScale, { Scale = 1 }, TW_BACK)
+                if styleMode == 1 then
+                    btnGradBright.Enabled = false; btnGradMain.Enabled = true
+                else
+                    tw(bd, { BackgroundColor3 = Color3.fromRGB(27, 29, 34) }, TW_FAST)
+                    tw(st, { Transparency = 0.8 }, TW_FAST)
+                end
             end)
-            hit.MouseButton1Down:Connect(function() tw(bScale, { Scale = 0.97 }, TW_FAST) end)
-            hit.MouseButton1Up:Connect(function() tw(bScale, { Scale = 1 }, TW_FAST) end)
+            hit.MouseButton1Down:Connect(function() tw(bScale, { Scale = 0.96 }, TW_FAST) end)
+            hit.MouseButton1Up:Connect(function() tw(bScale, { Scale = 1 }, TW_BACK) end)
             hit.MouseButton1Click:Connect(function()
                 if ec.Callback then ec.Callback() end
             end)
@@ -1675,40 +1875,62 @@ function Starlight:CreateWindow(cfg)
 
             local setVisual
             if styleMode == 1 then
-                -- Checkbox style with checkmark
+                -- Official Starlight Checkbox (BackgroundTransparency 0.9 -> 0, AccentBrighter on hover, vector check icon)
                 local box = new("Frame", {
                     AnchorPoint = Vector2.new(1, 0.5),
                     Position = UDim2.new(1, -4, 0.5, 0),
                     Size = UDim2.fromOffset(20, 20),
                     BackgroundColor3 = Color3.new(1, 1, 1),
-                    BackgroundTransparency = 1,
+                    BackgroundTransparency = 0.9,
                     BorderSizePixel = 0,
                 }, r)
-                corner(box, 5)
-                local bStroke = stroke(box, Color3.new(1, 1, 1), 1.5)
-                accentGrad(box, 45)
-                accentGrad(bStroke, 45)
-                local chkMark = new("TextLabel", {
+                corner(box, 6)
+                local bStroke = stroke(box, Color3.new(1, 1, 1), 1.2, 0.35)
+                local bGradMain = accentGrad(box, 45, false)
+                local bGradBright = accentGrad(box, 45, true)
+                bGradBright.Enabled = false
+                accentGrad(bStroke, 45, true)
+                local chkMark = new("ImageLabel", {
                     BackgroundTransparency = 1,
-                    Size = UDim2.fromScale(1, 1),
-                    Text = "✓",
-                    Font = FONT_BOLD,
-                    TextSize = 13,
-                    TextColor3 = Color3.new(1, 1, 1),
-                    TextTransparency = 1,
+                    AnchorPoint = Vector2.new(0.5, 0.5),
+                    Position = UDim2.fromScale(0.5, 0.5),
+                    Size = UDim2.fromOffset(13, 13),
+                    Image = ICONS.Check,
+                    ImageColor3 = Color3.new(1, 1, 1),
+                    ImageTransparency = 1,
                 }, box)
+                local chkScale = new("UIScale", { Scale = 0.4 }, chkMark)
                 local boxScale = new("UIScale", { Scale = 1 }, box)
+                r.MouseEnter:Connect(function()
+                    bGradMain.Enabled = false; bGradBright.Enabled = true
+                end)
+                r.MouseLeave:Connect(function()
+                    bGradBright.Enabled = false; bGradMain.Enabled = true
+                end)
                 setVisual = function(instant)
                     local info = instant and TweenInfo.new(0) or TW_UI
-                    tw(box, { BackgroundTransparency = val and 0 or 1 }, info)
-                    tw(chkMark, { TextTransparency = val and 0 or 1 }, info)
-                    if not instant and val then
-                        boxScale.Scale = 0.82
-                        tw(boxScale, { Scale = 1 }, TW_UI)
+                    tw(box, { BackgroundTransparency = val and 0 or 0.9 }, info)
+                    tw(bStroke, { Transparency = val and 0.1 or 0.55 }, info)
+                    tw(chkMark, { ImageTransparency = val and 0 or 1 }, info)
+                    if instant then
+                        chkScale.Scale = val and 1 or 0.4
+                    else
+                        tw(chkScale, { Scale = val and 1 or 0.4 }, val and TW_BACK or TW_FAST)
+                        boxScale.Scale = 0.86
+                        tw(boxScale, { Scale = 1 }, TW_BACK)
                     end
                 end
             else
-                -- Switch style
+                -- Official Starlight Switch (pastel gradient fill + soft glow + stretch knob animation)
+                local swGlow = new("Frame", {
+                    AnchorPoint = Vector2.new(1, 0.5),
+                    Position = UDim2.new(1, -2, 0.5, 0),
+                    Size = UDim2.fromOffset(42, 24),
+                    BackgroundColor3 = THEME.AccentSolid,
+                    BackgroundTransparency = 1,
+                    BorderSizePixel = 0,
+                }, r)
+                corner(swGlow, 12)
                 local sw = new("Frame", {
                     AnchorPoint = Vector2.new(1, 0.5),
                     Position = UDim2.new(1, -4, 0.5, 0),
@@ -1718,23 +1940,37 @@ function Starlight:CreateWindow(cfg)
                     BorderSizePixel = 0,
                 }, r)
                 corner(sw, 10)
-                local swStroke = stroke(sw, THEME.StrokeHover, 1.2)
-                accentGrad(sw, 0)
+                local swStroke = stroke(sw, THEME.SubText, 1.2, 0.35)
+                local swGrad = accentGrad(sw, 0, false)
+                local swStrokeGrad = accentGrad(swStroke, 0, true)
                 local knob = new("Frame", {
                     AnchorPoint = Vector2.new(0, 0.5),
                     Position = UDim2.new(0, 3, 0.5, 0),
                     Size = UDim2.fromOffset(14, 14),
                     BackgroundColor3 = THEME.SubText,
+                    BackgroundTransparency = 0.35,
                     BorderSizePixel = 0,
                 }, sw)
                 corner(knob, 7)
                 setVisual = function(instant)
                     local info = instant and TweenInfo.new(0) or TW_UI
-                    tw(sw, { BackgroundTransparency = val and 0 or 1 }, info)
-                    tw(swStroke, { Color = val and THEME.AccentSolid or THEME.StrokeHover }, info)
+                    swGrad.Enabled = val
+                    swStrokeGrad.Enabled = val
+                    tw(sw, { BackgroundTransparency = val and 0 or 1, BackgroundColor3 = val and Color3.new(1, 1, 1) or THEME.SubText }, info)
+                    tw(swStroke, { Color = val and Color3.new(1, 1, 1) or THEME.SubText, Transparency = val and 0.15 or 0.45 }, info)
+                    tw(swGlow, { BackgroundTransparency = val and 0.82 or 1 }, info)
+                    if not instant then
+                        tw(knob, { Size = UDim2.fromOffset(19, 14) }, TweenInfo.new(0.09, Enum.EasingStyle.Quad, Enum.EasingDirection.Out))
+                        task.delay(0.09, function()
+                            if knob and knob.Parent then
+                                tw(knob, { Size = UDim2.fromOffset(14, 14) }, TW_BACK)
+                            end
+                        end)
+                    end
                     tw(knob, {
                         Position = val and UDim2.new(0, 21, 0.5, 0) or UDim2.new(0, 3, 0.5, 0),
                         BackgroundColor3 = val and Color3.new(1, 1, 1) or THEME.SubText,
+                        BackgroundTransparency = val and 0 or 0.45,
                     }, info)
                 end
             end
@@ -1975,28 +2211,45 @@ function Starlight:CreateWindow(cfg)
             maxLbl.Size = UDim2.fromOffset(0, 18); maxLbl.AutomaticSize = Enum.AutomaticSize.X; maxLbl.LayoutOrder = 2
 
             local trackBg = new("Frame", {
-                BackgroundColor3 = Color3.fromRGB(35, 37, 45),
+                BackgroundColor3 = THEME.ElemInset,
                 BorderSizePixel = 0,
                 Position = UDim2.fromOffset(6, 30),
-                Size = UDim2.new(1, -12, 0, 4),
+                Size = UDim2.new(1, -12, 0, 5),
             }, r)
-            corner(trackBg, 2)
+            corner(trackBg, 3)
             local fill = new("Frame", {
                 BackgroundColor3 = Color3.new(1, 1, 1),
                 BorderSizePixel = 0,
                 Size = UDim2.fromScale(0, 1),
             }, trackBg)
-            corner(fill, 2)
+            corner(fill, 3)
             accentGrad(fill, 0)
+            local knobHalo = new("Frame", {
+                AnchorPoint = Vector2.new(0.5, 0.5),
+                Position = UDim2.fromScale(1, 0.5),
+                Size = UDim2.fromOffset(18, 18),
+                BackgroundColor3 = THEME.AccentSolid,
+                BackgroundTransparency = 1,
+                BorderSizePixel = 0,
+            }, fill)
+            corner(knobHalo, 9)
             local knob = new("Frame", {
                 AnchorPoint = Vector2.new(0.5, 0.5),
                 Position = UDim2.fromScale(1, 0.5),
-                Size = UDim2.fromOffset(10, 10),
+                Size = UDim2.fromOffset(11, 11),
                 BackgroundColor3 = Color3.new(1, 1, 1),
                 BorderSizePixel = 0,
             }, fill)
-            corner(knob, 5)
+            corner(knob, 6)
             local hit = new("TextButton", { Text = "", BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 20), Size = UDim2.new(1, 0, 0, 22) }, r)
+            hit.MouseEnter:Connect(function()
+                tw(knob, { Size = UDim2.fromOffset(14, 14) }, TW_BACK)
+                tw(knobHalo, { BackgroundTransparency = 0.78 }, TW_FAST)
+            end)
+            hit.MouseLeave:Connect(function()
+                tw(knob, { Size = UDim2.fromOffset(11, 11) }, TW_BACK)
+                tw(knobHalo, { BackgroundTransparency = 1 }, TW_FAST)
+            end)
 
             local function snap(n)
                 local s = mn + math.floor((n - mn) / inc + 0.5) * inc
@@ -2208,19 +2461,31 @@ function Starlight:CreateWindow(cfg)
                 local dd = new("TextButton", {
                     Text = "", AutoButtonColor = false,
                     AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -4, 0.5, 0),
-                    Size = UDim2.fromOffset(124, 24), BackgroundColor3 = THEME.Elem, BorderSizePixel = 0,
+                    Size = UDim2.fromOffset(128, 24), BackgroundColor3 = THEME.ElemInset, BorderSizePixel = 0,
                 }, r)
-                corner(dd, 5)
-                local st = stroke(dd, THEME.Stroke, 1)
+                corner(dd, 6)
+                local st = stroke(dd, THEME.Stroke, 1, 0.72)
                 local dh = lbl(dd, "", 12, THEME.Text, FONT_MED)
-                dh.Position = UDim2.fromOffset(8, 0); dh.Size = UDim2.new(1, -22, 1, 0)
-                local arr = lbl(dd, "▾", 11, THEME.SubText, FONT_MED, Enum.TextXAlignment.Center)
-                arr.Position = UDim2.new(1, -16, 0, 0); arr.Size = UDim2.new(0, 14, 1, 0)
+                dh.Position = UDim2.fromOffset(9, 0); dh.Size = UDim2.new(1, -26, 1, 0)
+                local arr = new("ImageLabel", {
+                    BackgroundTransparency = 1,
+                    AnchorPoint = Vector2.new(1, 0.5),
+                    Position = UDim2.new(1, -6, 0.5, 0),
+                    Size = UDim2.fromOffset(14, 14),
+                    Image = ICONS.Dropdown,
+                    ImageRectOffset = Vector2.new(324, 524),
+                    ImageRectSize = Vector2.new(36, 36),
+                    ImageColor3 = THEME.SubText,
+                }, dd)
 
                 local function head() dh.Text = (#cur == 0) and tostring(dc.Placeholder or "--") or table.concat(cur, ", ") end
                 head()
-                dd.MouseEnter:Connect(function() tw(st, { Color = THEME.StrokeHover }, TW_FAST) end)
-                dd.MouseLeave:Connect(function() tw(st, { Color = THEME.Stroke }, TW_FAST) end)
+                dd.MouseEnter:Connect(function() tw(st, { Transparency = 0.4 }, TW_FAST); tw(arr, { ImageColor3 = THEME.Text }, TW_FAST) end)
+                dd.MouseLeave:Connect(function() tw(st, { Transparency = 0.72 }, TW_FAST); tw(arr, { ImageColor3 = THEME.SubText }, TW_FAST) end)
+                ddPop:GetPropertyChangedSignal("Visible"):Connect(function()
+                    local isOpen = ddPop.Visible and ddOwner == dd
+                    tw(arr, { Rotation = isOpen and 180 or 0 }, TW_UI)
+                end)
                 dd.MouseButton1Click:Connect(function()
                     if ddPop.Visible and ddOwner == dd then closeDd(false); return end
                     cpPop.Visible = false
@@ -2289,7 +2554,7 @@ function Starlight:CreateWindow(cfg)
 
         function Container:CreateColorPicker(ec, eidx)
             ec = ec or {}
-            local l = self:CreateLabel({ Name = ec.Name or "Color Picker", IconChar = ec.IconChar or "🎨" }, eidx)
+            local l = self:CreateLabel({ Name = ec.Name or "Color Picker", IconChar = ec.IconChar }, eidx)
             return l:AddColorPicker(ec, eidx)
         end
 
@@ -2494,6 +2759,7 @@ function Starlight:CreateWindow(cfg)
                 Position = UDim2.fromScale(0, 0.5),
                 Size = UDim2.new(1, 0, 0, 1),
                 BackgroundColor3 = THEME.Stroke,
+                BackgroundTransparency = 0.8,
                 BorderSizePixel = 0,
             }, r)
             return { Instance = r }
@@ -2539,15 +2805,51 @@ function Starlight:CreateWindow(cfg)
         end
     end
 
+    -- Sliding active pill inside SegmentTrack (glides smoothly across main tabs)
+    local mainActivePill = new("Frame", {
+        Name = "ActivePill",
+        BackgroundColor3 = THEME.Group,
+        BackgroundTransparency = 0.08,
+        BorderSizePixel = 0,
+        Position = UDim2.fromOffset(3, 3),
+        Size = UDim2.new(0.2, -6, 1, -6),
+        ZIndex = 1,
+    }, mainTabTrack)
+    corner(mainActivePill, 6)
+    local pillStroke = stroke(mainActivePill, Color3.new(1, 1, 1), 1, 0.55)
+    accentGrad(pillStroke, 0, true)
+    local pillGlow = new("Frame", {
+        BackgroundColor3 = Color3.new(1, 1, 1),
+        BackgroundTransparency = 0.88,
+        BorderSizePixel = 0,
+        Size = UDim2.fromScale(1, 1),
+    }, mainActivePill)
+    corner(pillGlow, 6)
+    accentGrad(pillGlow, 0, false)
+    mainTabList.ZIndex = 2
+
+    local function syncActivePill(secObj, instant)
+        local cnt = #allSections
+        if cnt == 0 or not secObj then return end
+        local idx = table.find(allSections, secObj) or 1
+        local targetPos = UDim2.new((idx - 1) / cnt, 3, 0, 3)
+        local targetSize = UDim2.new(1 / cnt, -6, 1, -6)
+        if instant then
+            mainActivePill.Position = targetPos
+            mainActivePill.Size = targetSize
+        else
+            tw(mainActivePill, { Position = targetPos, Size = targetSize }, TW_UI)
+        end
+    end
+
     local function selectSection(secObj)
         if not secObj then return end
         activeSection = secObj
+        syncActivePill(secObj, false)
         for _, s in ipairs(allSections) do
             local on = (s == secObj)
-            tw(s.btn, { BackgroundTransparency = on and 0.05 or 1 }, TW_FAST)
-            tw(s.txt, { TextColor3 = on and THEME.Text or THEME.SubText }, TW_FAST)
-            tw(s.stroke, { Transparency = on and 0.15 or 1 }, TW_FAST)
-            if s.glow then tw(s.glow, { BackgroundTransparency = on and 0.82 or 1 }, TW_FAST) end
+            tw(s.txt, { TextColor3 = on and THEME.Text or THEME.SubText }, TW_UI)
+            if s.txtGrad then s.txtGrad.Enabled = on end
         end
         syncSubTabWidths(secObj)
         if secObj.lastTab then
@@ -2558,7 +2860,10 @@ function Starlight:CreateWindow(cfg)
     end
 
     mainWrap:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
-        if activeSection then syncSubTabWidths(activeSection) end
+        if activeSection then
+            syncSubTabWidths(activeSection)
+            syncActivePill(activeSection, true)
+        end
     end)
 
     function Window:CreateTabSection(secName, showHeader)
@@ -2568,43 +2873,28 @@ function Starlight:CreateWindow(cfg)
             Name = "MAIN_TAB_" .. dispName,
             Text = "", AutoButtonColor = false,
             Size = UDim2.new(0.2, -3, 1, 0),
-            BackgroundColor3 = THEME.ElemHover,
             BackgroundTransparency = 1,
             BorderSizePixel = 0,
-            ClipsDescendants = true,
+            ZIndex = 3,
             LayoutOrder = secOrd,
         }, mainTabList)
-        corner(mBtn, 6)
-        local mStroke = stroke(mBtn, Color3.new(1, 1, 1), 1)
-        accentGrad(mStroke, 0)
-        mStroke.Transparency = 1
-        local mGlow = new("Frame", {
-            BackgroundColor3 = Color3.new(1, 1, 1),
-            BackgroundTransparency = 1,
-            BorderSizePixel = 0,
-            Size = UDim2.fromScale(1, 1),
-        }, mBtn)
-        accentGrad(mGlow, 0)
         local mTxt = lbl(mBtn, dispName, 12, THEME.SubText, FONT_BOLD, Enum.TextXAlignment.Center)
         mTxt.Size = UDim2.fromScale(1, 1)
-        mTxt.ZIndex = 2
+        mTxt.ZIndex = 4
+        local mTxtGrad = accentGrad(mTxt, 0, true)
+        mTxtGrad.Enabled = false
 
-        local secObj = { name = dispName, btn = mBtn, txt = mTxt, stroke = mStroke, glow = mGlow, tabs = {}, lastTab = nil }
+        local secObj = { name = dispName, btn = mBtn, txt = mTxt, txtGrad = mTxtGrad, tabs = {}, lastTab = nil }
         allSections[#allSections + 1] = secObj
         syncMainTabWidths()
+        if activeSection then syncActivePill(activeSection, true) end
 
         mBtn.MouseButton1Click:Connect(function() selectSection(secObj) end)
         mBtn.MouseEnter:Connect(function()
-            if activeSection ~= secObj then
-                tw(mTxt, { TextColor3 = THEME.Text }, TW_FAST)
-                tw(mBtn, { BackgroundTransparency = 0.65 }, TW_FAST)
-            end
+            if activeSection ~= secObj then tw(mTxt, { TextColor3 = THEME.Text }, TW_FAST) end
         end)
         mBtn.MouseLeave:Connect(function()
-            if activeSection ~= secObj then
-                tw(mTxt, { TextColor3 = THEME.SubText }, TW_FAST)
-                tw(mBtn, { BackgroundTransparency = 1 }, TW_FAST)
-            end
+            if activeSection ~= secObj then tw(mTxt, { TextColor3 = THEME.SubText }, TW_FAST) end
         end)
 
         local TS = { Instance = mBtn }
@@ -2628,6 +2918,8 @@ function Starlight:CreateWindow(cfg)
             local txt = lbl(btn, tCfg.Name or "Tab", 12, THEME.SubText, FONT_MED, Enum.TextXAlignment.Center)
             txt.Size = UDim2.new(1, -8, 1, 0)
             txt.Position = UDim2.fromOffset(4, 0)
+            local txtGrad = accentGrad(txt, 0, true)
+            txtGrad.Enabled = false
 
             local bar = new("Frame", {
                 AnchorPoint = Vector2.new(0.5, 1),
@@ -2668,7 +2960,7 @@ function Starlight:CreateWindow(cfg)
                 allCols[#allCols + 1] = sf
             end
 
-            local T = { Active = false, btn = btn, bar = bar, txt = txt, ic = nil, page = page, section = secObj, Instances = { Button = btn, Page = page } }
+            local T = { Active = false, btn = btn, bar = bar, txt = txt, txtGrad = txtGrad, ic = nil, page = page, section = secObj, Instances = { Button = btn, Page = page } }
             allTabs[#allTabs + 1] = T
             allTabPages[#allTabPages + 1] = page
             secObj.tabs[#secObj.tabs + 1] = T
