@@ -115,73 +115,32 @@ local function stroke(parent, col, th, tr)
     }, parent)
 end
 
-local function addShadow(parent, zIdx, trans)
-    local holder = new("Frame", {
-        Name = "HISHADOW",
-        BackgroundTransparency = 1,
-        BorderSizePixel = 0,
-        Size = UDim2.fromScale(1, 1),
-        ZIndex = zIdx or 0,
-    }, parent)
-    local shadowCol = Color3.fromRGB(19, 21, 24)
-    local layers = {
-        {
-            Name = "antumbraShadow",
-            Image = "rbxassetid://5587865193",
-            BaseTrans = 0.94,
-            SliceCenter = Rect.new(80, 78, 189, 318),
-            Position = UDim2.new(0.500462353, 0, 0.5, 0),
-            Size = UDim2.new(1.0539248, 0, 1.34, 0),
-        },
-        {
-            Name = "penumbraShadow",
-            Image = "rbxassetid://8992230677",
-            BaseTrans = 0.55,
-            SliceCenter = Rect.new(99, 99, 99, 99),
-            Position = UDim2.new(0.501537621, 0, 0.4875, 0),
-            Size = UDim2.new(1.175, 0, 1.27, 0),
-        },
-        {
-            Name = "umbraShadow",
-            Image = "rbxassetid://76200300325831",
-            BaseTrans = 0,
-            SliceCenter = Rect.new(46, 43, 351, 355),
-            Position = UDim2.new(0.499462366, 0, 0.5, 0),
-            Size = UDim2.new(1.02688169, 48, 1.04285705, 48),
-        },
-    }
-    for _, cfg in ipairs(layers) do
-        local img = new("ImageLabel", {
-            Name = cfg.Name,
-            BackgroundTransparency = 1,
-            BorderSizePixel = 0,
-            AnchorPoint = Vector2.new(0.5, 0.5),
-            Position = cfg.Position,
-            Size = cfg.Size,
-            Image = cfg.Image,
-            ImageColor3 = shadowCol,
-            ImageTransparency = cfg.BaseTrans,
-            ScaleType = Enum.ScaleType.Slice,
-            SliceCenter = cfg.SliceCenter,
-            SliceScale = 1,
-            ZIndex = zIdx or 0,
-        }, holder)
-        img:SetAttribute("_BaseTrans", cfg.BaseTrans)
+local function addShadow(parent, zIdx, trans, blurPx, offsetY)
+    local ok, sh = pcall(Instance.new, "UIShadow")
+    if ok and sh then
+        local baseT = trans or 0.45
+        sh.Name = "UIShadow"
+        sh.Color = Color3.fromRGB(0, 0, 0)
+        sh.Transparency = baseT
+        sh.BlurRadius = UDim.new(0, blurPx or 24)
+        sh.Offset = UDim2.new(0, 0, 0, offsetY or 6)
+        pcall(function() sh.ShowBehindParent = false end)
+        sh:SetAttribute("_BaseTrans", baseT)
+        sh.Parent = parent
+        return sh
     end
-    return holder
+    return nil
 end
 
-local function fadeShadow(shadowHolder, show, info)
-    if not shadowHolder then return end
-    for _, ch in ipairs(shadowHolder:GetChildren()) do
-        if ch:IsA("ImageLabel") then
-            local baseT = tonumber(ch:GetAttribute("_BaseTrans")) or 0
-            if show then
-                ch.ImageTransparency = 1
-                tw(ch, { ImageTransparency = baseT }, info or TW_WIN)
-            else
-                tw(ch, { ImageTransparency = 1 }, info or TW_WIN)
-            end
+local function fadeShadow(sh, show, info)
+    if not sh then return end
+    if sh:IsA("UIShadow") then
+        local baseT = tonumber(sh:GetAttribute("_BaseTrans")) or 0.45
+        if show then
+            sh.Transparency = 1
+            tw(sh, { Transparency = baseT }, info or TW_WIN)
+        else
+            tw(sh, { Transparency = 1 }, info or TW_WIN)
         end
     end
 end
@@ -326,13 +285,12 @@ function Starlight:CreateWindow(cfg)
         end
     end
 
-    -- Outer shadow wrapper + MainWindow
+    -- Outer wrapper + MainWindow
     local mainWrap = new("Frame", {
         Name = "MainWrap",
         BackgroundTransparency = 1,
         Size = UDim2.fromOffset(baseW, baseH),
     }, gui)
-    local mainShadow = addShadow(mainWrap, 1, 0.68)
     local mainScale = new("UIScale", { Scale = 0.94 }, mainWrap)
 
     local main = new("Frame", {
@@ -344,6 +302,7 @@ function Starlight:CreateWindow(cfg)
         ZIndex = 2,
     }, mainWrap)
     corner(main, 11)
+    local mainShadow = addShadow(main, 1, 0.38, 28, 8)
     -- Clean static hairline window border (no rotating RGB/AI glow)
     stroke(main, Color3.fromRGB(64, 70, 84), 1, 0.48)
     Starlight.Window = { Instance = mainWrap }
@@ -773,7 +732,6 @@ function Starlight:CreateWindow(cfg)
             LayoutOrder = notifCount,
             ZIndex = 140,
         }, notifHolder)
-        addShadow(cardWrap, 140)
         local nScale = new("UIScale", { Scale = 0.9 }, cardWrap)
 
         local card = new("Frame", {
@@ -786,6 +744,7 @@ function Starlight:CreateWindow(cfg)
         }, cardWrap)
         corner(card, 7)
         stroke(card, THEME.StrokeHover, 1)
+        addShadow(card, 140, 0.42, 18, 4)
 
         local bar = new("Frame", {
             Size = UDim2.new(0, 3, 1, 0),
@@ -939,7 +898,6 @@ function Starlight:CreateWindow(cfg)
         BorderSizePixel = 0,
         ZIndex = 119,
     }, popupOverlay)
-    addShadow(ddShadowWrap, 119)
 
     local ddPop = new("ScrollingFrame", {
         Name = "DropdownPopup",
@@ -952,6 +910,7 @@ function Starlight:CreateWindow(cfg)
         ZIndex = 120,
         ClipsDescendants = true,
     }, popupOverlay)
+    addShadow(ddPop, 119, 0.42, 18, 5)
     local function syncDdShadow()
         ddShadowWrap.Visible = ddPop.Visible
         ddShadowWrap.Position = ddPop.Position
