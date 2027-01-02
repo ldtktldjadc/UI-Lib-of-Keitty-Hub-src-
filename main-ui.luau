@@ -11,23 +11,25 @@ local CoreGui = game:GetService("CoreGui")
 local LP = Players.LocalPlayer
 
 local THEME = {
-    Sidebar = Color3.fromRGB(22, 23, 26),
-    Bg = Color3.fromRGB(17, 18, 21),
-    Topbar = Color3.fromRGB(22, 23, 26),
-    Group = Color3.fromRGB(24, 25, 29),
-    Elem = Color3.fromRGB(20, 21, 24),
-    ElemHover = Color3.fromRGB(30, 32, 38),
-    Stroke = Color3.fromRGB(40, 42, 50),
-    StrokeHover = Color3.fromRGB(70, 74, 88),
-    Text = Color3.fromRGB(240, 242, 248),
-    SubText = Color3.fromRGB(155, 160, 172),
-    DimText = Color3.fromRGB(110, 114, 126),
+    Sidebar = Color3.fromRGB(14, 15, 20),
+    Bg = Color3.fromRGB(11, 12, 16),
+    Topbar = Color3.fromRGB(15, 16, 22),
+    Group = Color3.fromRGB(18, 19, 25),
+    GroupHeader = Color3.fromRGB(15, 16, 21),
+    Elem = Color3.fromRGB(23, 25, 33),
+    ElemInset = Color3.fromRGB(13, 14, 19),
+    ElemHover = Color3.fromRGB(32, 35, 46),
+    Stroke = Color3.fromRGB(36, 39, 52),
+    StrokeHover = Color3.fromRGB(78, 84, 114),
+    Text = Color3.fromRGB(244, 246, 252),
+    SubText = Color3.fromRGB(156, 162, 180),
+    DimText = Color3.fromRGB(102, 108, 126),
     AccentSeq = ColorSequence.new({
-        ColorSequenceKeypoint.new(0.0, Color3.fromRGB(205, 165, 245)),
-        ColorSequenceKeypoint.new(0.5, Color3.fromRGB(165, 185, 240)),
-        ColorSequenceKeypoint.new(1.0, Color3.fromRGB(125, 200, 230)),
+        ColorSequenceKeypoint.new(0.0, Color3.fromRGB(196, 152, 255)),
+        ColorSequenceKeypoint.new(0.5, Color3.fromRGB(148, 178, 255)),
+        ColorSequenceKeypoint.new(1.0, Color3.fromRGB(112, 210, 245)),
     }),
-    AccentSolid = Color3.fromRGB(168, 178, 242),
+    AccentSolid = Color3.fromRGB(162, 174, 250),
 }
 
 local FONT_REG = Enum.Font.Gotham
@@ -270,8 +272,27 @@ function Starlight:CreateWindow(cfg)
         ClipsDescendants = true,
         ZIndex = 2,
     }, mainWrap)
-    corner(main, 8)
-    stroke(main, THEME.Stroke, 1)
+    corner(main, 12)
+    local mainStroke = stroke(main, Color3.fromRGB(48, 52, 70), 1)
+    new("UIGradient", {
+        Rotation = 90,
+        Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0, Color3.fromRGB(130, 138, 185)),
+            ColorSequenceKeypoint.new(0.35, Color3.fromRGB(44, 48, 64)),
+            ColorSequenceKeypoint.new(1, Color3.fromRGB(28, 30, 40)),
+        }),
+    }, mainStroke)
+    -- Subtle Starlight top accent sheen line
+    local topAccentLine = new("Frame", {
+        Name = "TopAccentLine",
+        Size = UDim2.new(1, 0, 0, 2),
+        Position = UDim2.fromOffset(0, 0),
+        BackgroundColor3 = Color3.new(1, 1, 1),
+        BackgroundTransparency = 0.25,
+        BorderSizePixel = 0,
+        ZIndex = 12,
+    }, main)
+    accentGrad(topAccentLine, 0)
     Starlight.Window = { Instance = mainWrap }
 
     -- Lightweight fade veil inside MainWindow (avoids heavy CanvasGroup on mobile)
@@ -337,11 +358,11 @@ function Starlight:CreateWindow(cfg)
     subLbl.Position = UDim2.fromOffset(34, 23)
     subLbl.Size = UDim2.new(1, -176, 0, 14)
 
-    -- 2-Tier Horizontal Navigation Bar (Row 1: Main Categories, Row 2: Sub-Tabs)
+    -- 2-Tier Starlight V2 Navigation Bar (Row 1: Segmented Pill Categories, Row 2: Clean Sub-Tabs)
     local sidebar = new("Frame", {
         Name = "TabBar",
         Position = UDim2.fromOffset(0, 44),
-        Size = UDim2.new(1, 0, 0, 66),
+        Size = UDim2.new(1, 0, 0, 72),
         BackgroundColor3 = THEME.Sidebar,
         BorderSizePixel = 0,
     }, main)
@@ -351,23 +372,34 @@ function Starlight:CreateWindow(cfg)
         BackgroundColor3 = THEME.Topbar,
         BorderSizePixel = 0,
         Position = UDim2.fromOffset(0, 0),
-        Size = UDim2.new(1, 0, 0, 32),
+        Size = UDim2.new(1, 0, 0, 38),
     }, sidebar)
     new("Frame", {
         BackgroundColor3 = THEME.Stroke,
+        BackgroundTransparency = 0.4,
         BorderSizePixel = 0,
         Position = UDim2.new(0, 0, 1, -1),
         Size = UDim2.new(1, 0, 0, 1),
     }, mainTabBar)
+    -- Segmented pill track
+    local mainTabTrack = new("Frame", {
+        Name = "SegmentTrack",
+        BackgroundColor3 = THEME.ElemInset,
+        BorderSizePixel = 0,
+        Position = UDim2.fromOffset(10, 5),
+        Size = UDim2.new(1, -20, 1, -10),
+    }, mainTabBar)
+    corner(mainTabTrack, 8)
+    stroke(mainTabTrack, THEME.Stroke, 1)
     local mainTabList = new("Frame", {
         BackgroundTransparency = 1,
-        Position = UDim2.fromOffset(6, 3),
-        Size = UDim2.new(1, -12, 1, -6),
-    }, mainTabBar)
+        Position = UDim2.fromOffset(3, 3),
+        Size = UDim2.new(1, -6, 1, -6),
+    }, mainTabTrack)
     new("UIListLayout", {
         FillDirection = Enum.FillDirection.Horizontal,
         VerticalAlignment = Enum.VerticalAlignment.Center,
-        Padding = UDim.new(0, 4),
+        Padding = UDim.new(0, 3),
         SortOrder = Enum.SortOrder.LayoutOrder,
     }, mainTabList)
 
@@ -375,11 +407,12 @@ function Starlight:CreateWindow(cfg)
         Name = "SubTabBar",
         BackgroundColor3 = THEME.Sidebar,
         BorderSizePixel = 0,
-        Position = UDim2.fromOffset(0, 32),
+        Position = UDim2.fromOffset(0, 38),
         Size = UDim2.new(1, 0, 0, 34),
     }, sidebar)
     new("Frame", {
         BackgroundColor3 = THEME.Stroke,
+        BackgroundTransparency = 0.4,
         BorderSizePixel = 0,
         Position = UDim2.new(0, 0, 1, -1),
         Size = UDim2.new(1, 0, 0, 1),
@@ -402,9 +435,9 @@ function Starlight:CreateWindow(cfg)
         Padding = UDim.new(0, 4),
         SortOrder = Enum.SortOrder.LayoutOrder,
     }, navScroll)
-    new("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6) }, navScroll)
+    new("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }, navScroll)
     navLay:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-        navScroll.CanvasSize = UDim2.fromOffset(navLay.AbsoluteContentSize.X + 12, 0)
+        navScroll.CanvasSize = UDim2.fromOffset(navLay.AbsoluteContentSize.X + 20, 0)
     end)
 
     -- Compact Player Footer (bottom bar, height 40)
@@ -1303,9 +1336,9 @@ function Starlight:CreateWindow(cfg)
 
     local function styleTab(tab, on, instant)
         local info = instant and TweenInfo.new(0) or TW_UI
-        tw(tab.btn, { BackgroundTransparency = on and 0.1 or 0.85 }, info)
+        tw(tab.btn, { BackgroundTransparency = on and 0.12 or 1 }, info)
         tw(tab.txt, { TextColor3 = on and THEME.Text or THEME.SubText }, info)
-        tw(tab.bar, { BackgroundTransparency = on and 0 or 1, Size = UDim2.new(on and 0.72 or 0, 0, 0, 2) }, info)
+        tw(tab.bar, { BackgroundTransparency = on and 0 or 1, Size = UDim2.new(on and 0.65 or 0, 0, 0, 2) }, info)
         if tab.ic then
             tw(tab.ic, { TextColor3 = on and THEME.AccentSolid or THEME.SubText }, info)
         end
@@ -2461,19 +2494,19 @@ function Starlight:CreateWindow(cfg)
         local cnt = #list
         local showSub = (cnt > 1)
         subTabBar.Visible = showSub
-        sidebar.Size = UDim2.new(1, 0, 0, showSub and 66 or 32)
-        pagesHolder.Position = UDim2.fromOffset(8, showSub and 116 or 82)
-        pagesHolder.Size = UDim2.new(1, -16, 1, showSub and -162 or -128)
+        sidebar.Size = UDim2.new(1, 0, 0, showSub and 72 or 38)
+        pagesHolder.Position = UDim2.fromOffset(8, showSub and 122 or 88)
+        pagesHolder.Size = UDim2.new(1, -16, 1, showSub and -168 or -134)
         for _, s in ipairs(allSections) do
             for _, t in ipairs(s.tabs) do
                 t.btn.Visible = (s == secObj) and showSub
             end
         end
         if showSub then
-            local availW = math.max(300, (mainWrap.AbsoluteSize.X > 0 and mainWrap.AbsoluteSize.X or baseW) - 12)
-            local perW = math.max(82, math.floor((availW - 4 * (cnt - 1)) / cnt))
+            local availW = math.max(300, (mainWrap.AbsoluteSize.X > 0 and mainWrap.AbsoluteSize.X or baseW) - 20)
+            local perW = math.max(76, math.floor((availW - 4 * (cnt - 1)) / cnt))
             for _, t in ipairs(list) do
-                t.btn.Size = UDim2.fromOffset(perW, 26)
+                t.btn.Size = UDim2.fromOffset(perW, 24)
             end
         end
     end
@@ -2483,9 +2516,10 @@ function Starlight:CreateWindow(cfg)
         activeSection = secObj
         for _, s in ipairs(allSections) do
             local on = (s == secObj)
-            tw(s.btn, { BackgroundColor3 = on and THEME.ElemHover or THEME.Elem, BackgroundTransparency = on and 0 or 0.45 }, TW_FAST)
+            tw(s.btn, { BackgroundTransparency = on and 0.05 or 1 }, TW_FAST)
             tw(s.txt, { TextColor3 = on and THEME.Text or THEME.SubText }, TW_FAST)
-            tw(s.stroke, { Color = on and THEME.StrokeHover or THEME.Stroke }, TW_FAST)
+            tw(s.stroke, { Transparency = on and 0.15 or 1 }, TW_FAST)
+            if s.glow then tw(s.glow, { BackgroundTransparency = on and 0.82 or 1 }, TW_FAST) end
         end
         syncSubTabWidths(secObj)
         if secObj.lastTab then
@@ -2506,26 +2540,43 @@ function Starlight:CreateWindow(cfg)
             Name = "MAIN_TAB_" .. dispName,
             Text = "", AutoButtonColor = false,
             Size = UDim2.new(0.2, -3, 1, 0),
-            BackgroundColor3 = THEME.Elem,
-            BackgroundTransparency = 0.45,
+            BackgroundColor3 = THEME.ElemHover,
+            BackgroundTransparency = 1,
             BorderSizePixel = 0,
+            ClipsDescendants = true,
             LayoutOrder = secOrd,
         }, mainTabList)
-        corner(mBtn, 5)
-        local mStroke = stroke(mBtn, THEME.Stroke, 1)
+        corner(mBtn, 6)
+        local mStroke = stroke(mBtn, Color3.new(1, 1, 1), 1)
+        accentGrad(mStroke, 0)
+        mStroke.Transparency = 1
+        local mGlow = new("Frame", {
+            BackgroundColor3 = Color3.new(1, 1, 1),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            Size = UDim2.fromScale(1, 1),
+        }, mBtn)
+        accentGrad(mGlow, 0)
         local mTxt = lbl(mBtn, dispName, 12, THEME.SubText, FONT_BOLD, Enum.TextXAlignment.Center)
         mTxt.Size = UDim2.fromScale(1, 1)
+        mTxt.ZIndex = 2
 
-        local secObj = { name = dispName, btn = mBtn, txt = mTxt, stroke = mStroke, tabs = {}, lastTab = nil }
+        local secObj = { name = dispName, btn = mBtn, txt = mTxt, stroke = mStroke, glow = mGlow, tabs = {}, lastTab = nil }
         allSections[#allSections + 1] = secObj
         syncMainTabWidths()
 
         mBtn.MouseButton1Click:Connect(function() selectSection(secObj) end)
         mBtn.MouseEnter:Connect(function()
-            if activeSection ~= secObj then tw(mTxt, { TextColor3 = THEME.Text }, TW_FAST) end
+            if activeSection ~= secObj then
+                tw(mTxt, { TextColor3 = THEME.Text }, TW_FAST)
+                tw(mBtn, { BackgroundTransparency = 0.65 }, TW_FAST)
+            end
         end)
         mBtn.MouseLeave:Connect(function()
-            if activeSection ~= secObj then tw(mTxt, { TextColor3 = THEME.SubText }, TW_FAST) end
+            if activeSection ~= secObj then
+                tw(mTxt, { TextColor3 = THEME.SubText }, TW_FAST)
+                tw(mBtn, { BackgroundTransparency = 1 }, TW_FAST)
+            end
         end)
 
         local TS = { Instance = mBtn }
@@ -2537,15 +2588,14 @@ function Starlight:CreateWindow(cfg)
             local btn = new("TextButton", {
                 Name = "TAB_" .. tostring(tIdx or tCfg.Name),
                 Text = "", AutoButtonColor = false,
-                Size = UDim2.fromOffset(92, 26),
+                Size = UDim2.fromOffset(88, 24),
                 BackgroundColor3 = THEME.ElemHover,
-                BackgroundTransparency = 0.85,
+                BackgroundTransparency = 1,
                 BorderSizePixel = 0,
                 LayoutOrder = subOrd,
                 Visible = false,
             }, navScroll)
-            corner(btn, 5)
-            stroke(btn, THEME.Stroke, 1)
+            corner(btn, 6)
 
             local txt = lbl(btn, tCfg.Name or "Tab", 12, THEME.SubText, FONT_MED, Enum.TextXAlignment.Center)
             txt.Size = UDim2.new(1, -8, 1, 0)
@@ -2555,11 +2605,12 @@ function Starlight:CreateWindow(cfg)
                 AnchorPoint = Vector2.new(0.5, 1),
                 Position = UDim2.new(0.5, 0, 1, 0),
                 Size = UDim2.new(0, 0, 0, 2),
-                BackgroundColor3 = THEME.AccentSolid,
+                BackgroundColor3 = Color3.new(1, 1, 1),
                 BackgroundTransparency = 1,
                 BorderSizePixel = 0,
             }, btn)
             corner(bar, 2)
+            accentGrad(bar, 0)
 
             local page = new("Frame", {
                 Name = "PAGE_" .. tostring(tIdx or tCfg.Name),
@@ -2619,27 +2670,43 @@ function Starlight:CreateWindow(cfg)
                     Name = "GB_" .. tostring(gbIdx or gbCfg.Name),
                     BackgroundColor3 = THEME.Group,
                     BorderSizePixel = 0,
-                    Size = UDim2.new(1, -2, 0, 40),
+                    Size = UDim2.new(1, -2, 0, 42),
+                    ClipsDescendants = true,
                     LayoutOrder = gbOrd,
                 }, col)
-                corner(gb, 8)
+                corner(gb, 10)
                 stroke(gb, THEME.Stroke, 1)
 
+                local hdrBg = new("Frame", {
+                    BackgroundColor3 = THEME.GroupHeader,
+                    BorderSizePixel = 0,
+                    Size = UDim2.new(1, 0, 0, 30),
+                }, gb)
+                local hdrAccent = new("Frame", {
+                    AnchorPoint = Vector2.new(0, 0.5),
+                    Position = UDim2.new(0, 10, 0.5, 0),
+                    Size = UDim2.fromOffset(2, 12),
+                    BackgroundColor3 = Color3.new(1, 1, 1),
+                    BorderSizePixel = 0,
+                }, hdrBg)
+                corner(hdrAccent, 2)
+                accentGrad(hdrAccent, 90)
+
                 local gbTitle = (gbCfg.IconChar and (tostring(gbCfg.IconChar) .. "  ") or "") .. string.upper(tostring(gbCfg.Name or ""))
-                local hdr = lbl(gb, gbTitle, 11, THEME.SubText, FONT_BOLD)
-                hdr.Position = UDim2.fromOffset(10, 0)
-                hdr.Size = UDim2.new(1, -20, 0, 28)
+                local hdr = lbl(hdrBg, gbTitle, 11, THEME.Text, FONT_BOLD)
+                hdr.Position = UDim2.fromOffset(18, 0)
+                hdr.Size = UDim2.new(1, -26, 1, 0)
                 new("Frame", {
                     BackgroundColor3 = THEME.Stroke,
                     BackgroundTransparency = 0.35,
                     BorderSizePixel = 0,
-                    Position = UDim2.fromOffset(8, 28),
-                    Size = UDim2.new(1, -16, 0, 1),
+                    Position = UDim2.fromOffset(0, 30),
+                    Size = UDim2.new(1, 0, 0, 1),
                 }, gb)
 
                 local body = new("Frame", {
                     BackgroundTransparency = 1,
-                    Position = UDim2.fromOffset(8, 32),
+                    Position = UDim2.fromOffset(8, 35),
                     Size = UDim2.new(1, -16, 0, 0),
                 }, gb)
                 local bl = new("UIListLayout", { Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }, body)
