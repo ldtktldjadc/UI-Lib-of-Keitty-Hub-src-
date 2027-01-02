@@ -39,7 +39,7 @@ local FONT_BOLD = Enum.Font.GothamBold
 local TW_UI = TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
 local TW_FAST = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local TW_WIN = TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-local TW_DRAG = TweenInfo.new(0.16, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+local TW_DRAG = TweenInfo.new(0.28, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out)
 
 local function tw(inst, props, info)
     if not inst or not inst.Parent then return nil end
@@ -608,18 +608,26 @@ function Starlight:CreateWindow(cfg)
         notifCount += 1
         local dur = tonumber(nCfg.Duration) or 3.5
 
+        local cardWrap = new("Frame", {
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            Size = UDim2.fromOffset(264, 58),
+            LayoutOrder = notifCount,
+            ZIndex = 140,
+        }, notifHolder)
+        addShadow(cardWrap, 140)
+        local nScale = new("UIScale", { Scale = 0.9 }, cardWrap)
+
         local card = new("Frame", {
             BackgroundColor3 = THEME.Group,
             BackgroundTransparency = 0.04,
             BorderSizePixel = 0,
-            Size = UDim2.fromOffset(264, 58),
-            LayoutOrder = notifCount,
+            Size = UDim2.fromScale(1, 1),
             ClipsDescendants = true,
             ZIndex = 141,
-        }, notifHolder)
+        }, cardWrap)
         corner(card, 7)
         stroke(card, THEME.StrokeHover, 1)
-        local nScale = new("UIScale", { Scale = 0.9 }, card)
 
         local bar = new("Frame", {
             Size = UDim2.new(0, 3, 1, 0),
@@ -636,10 +644,11 @@ function Starlight:CreateWindow(cfg)
 
         tw(nScale, { Scale = 1 }, TW_UI)
         task.delay(dur, function()
-            if not card.Parent then return end
+            if not cardWrap.Parent then return end
             tw(nScale, { Scale = 0.9 }, TW_FAST)
-            local t = tw(card, { BackgroundTransparency = 1, Size = UDim2.fromOffset(264, 0) }, TW_FAST)
-            if t then t.Completed:Connect(function() if card.Parent then card:Destroy() end end) else card:Destroy() end
+            local t = tw(cardWrap, { Size = UDim2.fromOffset(264, 0) }, TW_FAST)
+            tw(card, { BackgroundTransparency = 1 }, TW_FAST)
+            if t then t.Completed:Connect(function() if cardWrap.Parent then cardWrap:Destroy() end end) else cardWrap:Destroy() end
         end)
     end
 
@@ -744,6 +753,15 @@ function Starlight:CreateWindow(cfg)
     track(workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(hookCam))
 
     -- Shared popups (Dropdown & HSV+Alpha ColorPicker)
+    local ddShadowWrap = new("Frame", {
+        Name = "DropdownShadow",
+        Visible = false,
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        ZIndex = 119,
+    }, popupOverlay)
+    addShadow(ddShadowWrap, 119)
+
     local ddPop = new("ScrollingFrame", {
         Name = "DropdownPopup",
         Visible = false,
@@ -755,6 +773,14 @@ function Starlight:CreateWindow(cfg)
         ZIndex = 120,
         ClipsDescendants = true,
     }, popupOverlay)
+    local function syncDdShadow()
+        ddShadowWrap.Visible = ddPop.Visible
+        ddShadowWrap.Position = ddPop.Position
+        ddShadowWrap.Size = ddPop.Size
+    end
+    ddPop:GetPropertyChangedSignal("Visible"):Connect(syncDdShadow)
+    ddPop:GetPropertyChangedSignal("Position"):Connect(syncDdShadow)
+    ddPop:GetPropertyChangedSignal("Size"):Connect(syncDdShadow)
     corner(ddPop, 6)
     stroke(ddPop, THEME.StrokeHover, 1)
     local ddLay = new("UIListLayout", { Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder }, ddPop)
@@ -1053,6 +1079,7 @@ function Starlight:CreateWindow(cfg)
     btnMin.MouseButton1Click:Connect(function() setMin(true) end)
     btnMax.MouseButton1Click:Connect(function() setMax(not Starlight.Maximized, false) end)
 
+    local dragTween = nil
     local function bindDrag(handle)
         handle.InputBegan:Connect(function(inp)
             if not isPointerDown(inp) then return end
@@ -1063,7 +1090,8 @@ function Starlight:CreateWindow(cfg)
                 local d = pos - s0
                 local targetPos = UDim2.new(p0.X.Scale, p0.X.Offset + d.X, p0.Y.Scale, p0.Y.Offset + d.Y)
                 savedPos = targetPos
-                tw(mainWrap, { Position = targetPos }, TW_DRAG)
+                if dragTween then pcall(function() dragTween:Cancel() end) end
+                dragTween = tw(mainWrap, { Position = targetPos }, TW_DRAG)
             end
             activeEnd = nil
         end)
