@@ -15,20 +15,20 @@ local LP = Players.LocalPlayer
 
 -- Official Starlight Interface Suite color palette (exact RGB values from Nebula Softworks Themes.Starlight)
 local THEME = {
-    Sidebar = Color3.fromRGB(27, 29, 33),
-    Bg = Color3.fromRGB(23, 25, 29),
-    Topbar = Color3.fromRGB(27, 29, 33),
-    Group = Color3.fromRGB(33, 36, 42),
-    GroupHeader = Color3.fromRGB(27, 29, 33),
-    Elem = Color3.fromRGB(27, 29, 34),
-    ElemInset = Color3.fromRGB(17, 19, 22),
-    ElemHover = Color3.fromRGB(33, 36, 42),
+    Sidebar = Color3.fromRGB(23, 25, 29),
+    Bg = Color3.fromRGB(20, 22, 26),
+    Topbar = Color3.fromRGB(24, 26, 31),
+    Group = Color3.fromRGB(28, 30, 36),
+    GroupHeader = Color3.fromRGB(28, 30, 36),
+    Elem = Color3.fromRGB(24, 26, 31),
+    ElemInset = Color3.fromRGB(16, 18, 22),
+    ElemHover = Color3.fromRGB(35, 38, 45),
     Stroke = Color3.fromRGB(117, 128, 149),
-    StrokeHover = Color3.fromRGB(150, 160, 185),
-    Text = Color3.fromRGB(255, 255, 255),
-    SubText = Color3.fromRGB(165, 165, 165),
-    SubHover = Color3.fromRGB(185, 185, 185),
-    DimText = Color3.fromRGB(95, 100, 112),
+    StrokeHover = Color3.fromRGB(155, 165, 188),
+    Text = Color3.fromRGB(245, 247, 250),
+    SubText = Color3.fromRGB(154, 160, 172),
+    SubHover = Color3.fromRGB(190, 195, 206),
+    DimText = Color3.fromRGB(95, 101, 114),
     DarkFg = Color3.fromRGB(65, 69, 77),
     DarkFgHover = Color3.fromRGB(85, 89, 97),
     AccentSeq = ColorSequence.new({
@@ -67,9 +67,13 @@ task.spawn(function()
     end)
 end)
 
-local FONT_REG = Enum.Font.Gotham
-local FONT_MED = Enum.Font.GothamMedium
-local FONT_BOLD = Enum.Font.GothamBold
+local function pickFont(preferred, fallback)
+    local ok, f = pcall(function() return Enum.Font[preferred] end)
+    return (ok and f) or fallback
+end
+local FONT_REG = pickFont("BuilderSans", Enum.Font.Gotham)
+local FONT_MED = pickFont("BuilderSansMedium", Enum.Font.GothamMedium)
+local FONT_BOLD = pickFont("BuilderSansBold", Enum.Font.GothamBold)
 
 -- Official Starlight easing curves (Exponential Out & Back Out)
 local TW_UI = TweenInfo.new(0.35, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out)
@@ -298,14 +302,14 @@ function Starlight:CreateWindow(cfg)
     Starlight.Minimized = false
     Starlight.Maximized = false
 
-    local baseW = 580
-    local baseH = 680
+    local baseW = 630
+    local baseH = 740
     if typeof(cfg.DefaultSize) == "UDim2" and cfg.DefaultSize.X.Offset > 0 then
         baseW = cfg.DefaultSize.X.Offset
         baseH = cfg.DefaultSize.Y.Offset
     end
 
-    -- Background BlurEffect while UI is open
+    -- Background BlurEffect while UI is open (stronger, smooth fade)
     pcall(function()
         for _, ch in ipairs(Lighting:GetChildren()) do
             if ch:IsA("BlurEffect") and ch.Name == "StarlightCustom_Blur" then ch:Destroy() end
@@ -318,7 +322,7 @@ function Starlight:CreateWindow(cfg)
     end)
     local function setBlur(open)
         if _blurFx and _blurFx.Parent then
-            tw(_blurFx, { Size = open and 16 or 0 }, TW_WIN)
+            tw(_blurFx, { Size = open and 24 or 0 }, TW_UI)
         end
     end
 
@@ -339,10 +343,9 @@ function Starlight:CreateWindow(cfg)
         ClipsDescendants = true,
         ZIndex = 2,
     }, mainWrap)
-    corner(main, 12)
-    -- Official Starlight mainWindow outer stroke with Accents.Brighter gradient
-    local mainStroke = stroke(main, Color3.new(1, 1, 1), 1, 0.58)
-    local mainStrokeGrad = accentGrad(mainStroke, 45, true)
+    corner(main, 11)
+    -- Clean static hairline window border (no rotating RGB/AI glow)
+    stroke(main, Color3.fromRGB(64, 70, 84), 1, 0.48)
     Starlight.Window = { Instance = mainWrap }
 
     -- Official Starlight "New Loading Screen" morph animation (compact card -> avatar pop -> morph into full UI)
@@ -485,11 +488,7 @@ function Starlight:CreateWindow(cfg)
         end
     end)
 
-    -- Subtle living gradient rotation on outer window stroke (authentic Starlight polish)
-    track(RunService.RenderStepped:Connect(function(dt)
-        if not mainWrap.Visible then return end
-        mainStrokeGrad.Rotation = (mainStrokeGrad.Rotation + dt * 18) % 360
-    end))
+    -- Static subtle polish (no spinning rainbow strokes)
 
     local popupOverlay = new("Frame", {
         Name = "PopupOverlay",
@@ -516,21 +515,18 @@ function Starlight:CreateWindow(cfg)
         Size = UDim2.new(1, 0, 0, 1),
     }, topbar)
 
-    local brandIcon = new("ImageLabel", {
-        BackgroundTransparency = 1,
-        AnchorPoint = Vector2.new(0, 0.5),
-        Position = UDim2.new(0, 12, 0.5, 0),
-        Size = UDim2.fromOffset(20, 20),
-        Image = ICONS.LoadingCircle,
-        ImageColor3 = Color3.new(1, 1, 1),
-    }, topbar)
-    accentGrad(brandIcon, 45, true)
-    local brandTitle = lbl(topbar, cfg.Name or "KeittyHub", 14, THEME.Text, FONT_BOLD)
-    brandTitle.Position = UDim2.fromOffset(40, 6)
-    brandTitle.Size = UDim2.new(1, -196, 0, 17)
-    local subLbl = lbl(topbar, cfg.Subtitle or "Prerelease", 11, THEME.SubText, FONT_REG)
-    subLbl.Position = UDim2.fromOffset(40, 23)
-    subLbl.Size = UDim2.new(1, -196, 0, 14)
+    local brandTitle = lbl(topbar, cfg.Name or "KeittyHub", 15, THEME.Text, FONT_BOLD)
+    brandTitle.Position = UDim2.fromOffset(14, 0)
+    brandTitle.Size = UDim2.new(0, 110, 1, 0)
+    brandTitle.AutomaticSize = Enum.AutomaticSize.X
+    local subLbl = lbl(topbar, tostring(cfg.Subtitle or "Starlight"), 11, THEME.DimText, FONT_MED)
+    subLbl.Position = UDim2.fromOffset(102, 1)
+    subLbl.Size = UDim2.new(1, -264, 1, 0)
+    task.defer(function()
+        if brandTitle.Parent and subLbl.Parent then
+            subLbl.Position = UDim2.fromOffset(14 + math.ceil(brandTitle.AbsoluteSize.X) + 8, 1)
+        end
+    end)
 
     -- 2-Tier Starlight V2 Navigation Bar (Row 1: Segmented Pill Categories, Row 2: Clean Sub-Tabs)
     local sidebar = new("Frame", {
@@ -1229,13 +1225,13 @@ function Starlight:CreateWindow(cfg)
         busyMin = true
         closeDd(true)
         cpPop.Visible = false
+        mainScale.Scale = 1
         if h then
             setBlur(false)
             fadeVeil.BackgroundTransparency = 1
             fadeVeil.Visible = true
-            tw(fadeVeil, { BackgroundTransparency = 0 }, TW_WIN)
-            fadeShadow(mainShadow, false, TW_WIN)
-            local t = tw(mainScale, { Scale = 0.9 }, TW_WIN)
+            fadeShadow(mainShadow, false, TW_FAST)
+            local t = tw(fadeVeil, { BackgroundTransparency = 0 }, TW_FAST)
             t.Completed:Connect(function()
                 if Starlight.Minimized then
                     mainWrap.Visible = false
@@ -1247,12 +1243,10 @@ function Starlight:CreateWindow(cfg)
             mainWrap.Visible = true
             setBlur(true)
             if not isTouch then mobileBtn.Visible = false end
-            mainScale.Scale = 0.88
             fadeVeil.BackgroundTransparency = 0
             fadeVeil.Visible = true
-            fadeShadow(mainShadow, true, TW_WIN)
-            tw(fadeVeil, { BackgroundTransparency = 1 }, TW_WIN)
-            local t = tw(mainScale, { Scale = 1 }, TW_OPEN)
+            fadeShadow(mainShadow, true, TW_FAST)
+            local t = tw(fadeVeil, { BackgroundTransparency = 1 }, TW_FAST)
             t.Completed:Connect(function()
                 if not Starlight.Minimized and fadeVeil.Parent then fadeVeil.Visible = false end
                 busyMin = false
@@ -1549,12 +1543,11 @@ function Starlight:CreateWindow(cfg)
 
     local function styleTab(tab, on, instant)
         local info = instant and TweenInfo.new(0) or TW_UI
-        tw(tab.btn, { BackgroundTransparency = on and 0.48 or 1 }, info)
+        tw(tab.btn, { BackgroundTransparency = on and 0.6 or 1 }, info)
         tw(tab.txt, { TextColor3 = on and THEME.Text or THEME.SubText }, info)
-        if tab.txtGrad then tab.txtGrad.Enabled = on end
-        tw(tab.bar, { BackgroundTransparency = on and 0 or 1, Size = UDim2.new(on and 0.65 or 0, 0, 0, 2) }, info)
+        tw(tab.bar, { BackgroundTransparency = on and 0.15 or 1, Size = UDim2.new(on and 0.55 or 0, 0, 0, 2) }, info)
         if tab.ic then
-            tw(tab.ic, { TextColor3 = on and THEME.AccentSolid or THEME.SubText }, info)
+            tw(tab.ic, { TextColor3 = on and THEME.Text or THEME.SubText }, info)
         end
     end
 
@@ -1622,12 +1615,12 @@ function Starlight:CreateWindow(cfg)
             BackgroundColor3 = THEME.ElemHover,
             BackgroundTransparency = 1,
             BorderSizePixel = 0,
-            Size = UDim2.new(1, 0, 0, h or 30),
+            Size = UDim2.new(1, 0, 0, h or 32),
             AutomaticSize = autoY and Enum.AutomaticSize.Y or Enum.AutomaticSize.None,
             LayoutOrder = orderNum,
         }, parentContainer)
-        corner(r, 5)
-        r.MouseEnter:Connect(function() tw(r, { BackgroundTransparency = 0.65 }, TW_FAST) end)
+        corner(r, 6)
+        r.MouseEnter:Connect(function() tw(r, { BackgroundTransparency = 0.84 }, TW_FAST) end)
         r.MouseLeave:Connect(function() tw(r, { BackgroundTransparency = 1 }, TW_FAST) end)
         if searchLabel and searchLabel ~= "" then
             allSearchRows[#allSearchRows + 1] = { row = r, label = searchLabel, isTouchHidden = isTouchHidden }
@@ -2805,27 +2798,18 @@ function Starlight:CreateWindow(cfg)
         end
     end
 
-    -- Sliding active pill inside SegmentTrack (glides smoothly across main tabs)
+    -- Clean neutral sliding active pill inside SegmentTrack (no noisy triple-gradient)
     local mainActivePill = new("Frame", {
         Name = "ActivePill",
-        BackgroundColor3 = THEME.Group,
-        BackgroundTransparency = 0.08,
+        BackgroundColor3 = Color3.fromRGB(36, 39, 46),
+        BackgroundTransparency = 0,
         BorderSizePixel = 0,
         Position = UDim2.fromOffset(3, 3),
         Size = UDim2.new(0.2, -6, 1, -6),
         ZIndex = 1,
     }, mainTabTrack)
     corner(mainActivePill, 6)
-    local pillStroke = stroke(mainActivePill, Color3.new(1, 1, 1), 1, 0.55)
-    accentGrad(pillStroke, 0, true)
-    local pillGlow = new("Frame", {
-        BackgroundColor3 = Color3.new(1, 1, 1),
-        BackgroundTransparency = 0.88,
-        BorderSizePixel = 0,
-        Size = UDim2.fromScale(1, 1),
-    }, mainActivePill)
-    corner(pillGlow, 6)
-    accentGrad(pillGlow, 0, false)
+    stroke(mainActivePill, THEME.Stroke, 1, 0.72)
     mainTabList.ZIndex = 2
 
     local function syncActivePill(secObj, instant)
@@ -2848,8 +2832,7 @@ function Starlight:CreateWindow(cfg)
         syncActivePill(secObj, false)
         for _, s in ipairs(allSections) do
             local on = (s == secObj)
-            tw(s.txt, { TextColor3 = on and THEME.Text or THEME.SubText }, TW_UI)
-            if s.txtGrad then s.txtGrad.Enabled = on end
+            tw(s.txt, { TextColor3 = on and THEME.Text or THEME.SubText }, TW_FAST)
         end
         syncSubTabWidths(secObj)
         if secObj.lastTab then
@@ -2990,46 +2973,31 @@ function Starlight:CreateWindow(cfg)
                     Name = "GB_" .. tostring(gbIdx or gbCfg.Name),
                     BackgroundColor3 = THEME.Group,
                     BorderSizePixel = 0,
-                    Size = UDim2.new(1, -2, 0, 42),
+                    Size = UDim2.new(1, -2, 0, 44),
                     ClipsDescendants = true,
                     LayoutOrder = gbOrd,
                 }, col)
-                corner(gb, 10)
-                stroke(gb, THEME.Stroke, 1)
+                corner(gb, 8)
+                stroke(gb, THEME.Stroke, 1, 0.84)
 
-                local hdrBg = new("Frame", {
-                    BackgroundColor3 = THEME.GroupHeader,
-                    BorderSizePixel = 0,
-                    Size = UDim2.new(1, 0, 0, 30),
-                }, gb)
-                local hdrAccent = new("Frame", {
-                    AnchorPoint = Vector2.new(0, 0.5),
-                    Position = UDim2.new(0, 10, 0.5, 0),
-                    Size = UDim2.fromOffset(2, 12),
-                    BackgroundColor3 = Color3.new(1, 1, 1),
-                    BorderSizePixel = 0,
-                }, hdrBg)
-                corner(hdrAccent, 2)
-                accentGrad(hdrAccent, 90)
-
-                local gbTitle = (gbCfg.IconChar and (tostring(gbCfg.IconChar) .. "  ") or "") .. string.upper(tostring(gbCfg.Name or ""))
-                local hdr = lbl(hdrBg, gbTitle, 11, THEME.Text, FONT_BOLD)
-                hdr.Position = UDim2.fromOffset(18, 0)
-                hdr.Size = UDim2.new(1, -26, 1, 0)
+                local gbTitle = (gbCfg.IconChar and (tostring(gbCfg.IconChar) .. "  ") or "") .. tostring(gbCfg.Name or "")
+                local hdr = lbl(gb, gbTitle, 12, THEME.SubText, FONT_BOLD)
+                hdr.Position = UDim2.fromOffset(12, 2)
+                hdr.Size = UDim2.new(1, -24, 0, 28)
                 new("Frame", {
                     BackgroundColor3 = THEME.Stroke,
-                    BackgroundTransparency = 0.35,
+                    BackgroundTransparency = 0.86,
                     BorderSizePixel = 0,
-                    Position = UDim2.fromOffset(0, 30),
-                    Size = UDim2.new(1, 0, 0, 1),
+                    Position = UDim2.fromOffset(10, 31),
+                    Size = UDim2.new(1, -20, 0, 1),
                 }, gb)
 
                 local body = new("Frame", {
                     BackgroundTransparency = 1,
-                    Position = UDim2.fromOffset(8, 35),
-                    Size = UDim2.new(1, -16, 0, 0),
+                    Position = UDim2.fromOffset(10, 36),
+                    Size = UDim2.new(1, -20, 0, 0),
                 }, gb)
-                local bl = new("UIListLayout", { Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }, body)
+                local bl = new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, body)
                 local lastH = -1
                 bl:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
                     local h = math.floor(bl.AbsoluteContentSize.Y)
